@@ -3185,10 +3185,12 @@ const fluidPlayerClass = function () {
             && self.displayOptions.layoutControls.persistentSettings.volume
             && !self.displayOptions.layoutControls.mute
             && !ignoreMute) {
-            // Read before setVolume, which saves the mute state too
             const rememberedMute = self.fluidStorage.fluidMute === 'true';
 
-            self.setVolume(self.fluidStorage.fluidVolume);
+            // Restore without saving: setVolume would save this player's own mute state, so a
+            // <video muted> player would make every other player of the site start muted
+            self.domRef.player.volume = self.fluidStorage.fluidVolume;
+            self.latestVolume = self.fluidStorage.fluidVolume;
 
             if (rememberedMute) {
                 self.muteToggle();

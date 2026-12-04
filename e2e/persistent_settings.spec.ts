@@ -246,6 +246,16 @@ test.describe('persistent settings', () => {
             expect(await stored(page, 'fluidMute')).toBeNull();
         });
 
+        test('a <video muted> player does not save a muted state', async ({ page }) => {
+            await openWithStorage(page, '?mutedTag=1', { fluidVolume: '0.5', fluidMute: 'false' });
+            expect(await stored(page, 'fluidMute')).toBe('false');
+
+            // The next player of the site starts unmuted, at the remembered volume
+            await open(page, '');
+            expect(await muted(page)).toBe(false);
+            expect(await volume(page)).toBe(0.5);
+        });
+
         test('unmuting a player that starts muted is saved', async ({ page }) => {
             await openWithStorage(page, '?mute=1');
             await page.locator(wrapper).hover();
