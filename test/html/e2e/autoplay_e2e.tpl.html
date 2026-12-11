@@ -9,22 +9,24 @@
     <%= htmlWebpackPlugin.tags.headTags %>
     <style lang="css">
         #fluid-player-e2e-case {
-            width: 90%;
+            width: 760px;
         }
     </style>
 </head>
 <body>
 
+<!-- Local 3 s clip so the end of the video is reached quickly and playback doesn't depend on network or codecs. -->
 <video id="fluid-player-e2e-case">
-    <source src="https://media.w3.org/2010/05/video/movie_300.mp4" title="240p" type="video/mp4"/>
+    <source src="/static/e2e/video_3s.webm" title="360p" type="video/webm"/>
 </video>
 
 <%= htmlWebpackPlugin.tags.bodyTags %>
 
 <script>
-    var instance = fluidPlayer('fluid-player-e2e-case', {
+    // Base config. A test can merge overrides through ?cfg=<json>; the value "__delete__" removes a key.
+    var config = {
         suggestedVideos: {
-            configUrl: '/static/suggested_videos_example_v1.json',
+            configUrl: '/static/e2e/autoplay_feed_a.json',
         },
         layoutControls: {
             autoPlayNextVideo: {
@@ -33,7 +35,30 @@
                 countdown: 3,
             },
         },
-    });
+    };
+
+    function merge(target, source) {
+        Object.keys(source).forEach(function (key) {
+            var value = source[key];
+            if (value === '__delete__') {
+                delete target[key];
+            } else if (value && typeof value === 'object' && !Array.isArray(value)
+                && target[key] && typeof target[key] === 'object') {
+                merge(target[key], value);
+            } else {
+                target[key] = value;
+            }
+        });
+        return target;
+    }
+
+    var overrides = new URLSearchParams(location.search).get('cfg');
+    if (overrides) {
+        merge(config, JSON.parse(overrides));
+    }
+
+    var instance = fluidPlayer('fluid-player-e2e-case', config);
+    window.autoplayPlayer = instance;
 
     // Record Event API calls so tests can assert them.
     window.autoPlayEvents = [];

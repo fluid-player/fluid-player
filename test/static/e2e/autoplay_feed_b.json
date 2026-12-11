@@ -1,0 +1,158 @@
+[
+    {
+        "id": 200,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 1",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 201,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 2",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 202,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 3",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 203,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 4",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 204,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 5",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 205,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 6",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 206,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 7",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 207,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 8",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 208,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 9",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 209,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 10",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 210,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 11",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    },
+    {
+        "id": 211,
+        "sources": [
+            {
+                "url": "/static/e2e/content_20s.webm",
+                "mimeType": "video/webm",
+                "resolution": "360p"
+            }
+        ],
+        "thumbnailUrl": "/static/video-thumbnail.jpg",
+        "title": "Feed B video 12",
+        "configUrl": "/static/e2e/autoplay_feed_a.json"
+    }
+]
