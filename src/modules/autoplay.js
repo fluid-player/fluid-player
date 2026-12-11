@@ -14,6 +14,9 @@ export default function (playerInstance) {
     const MIN_COUNTDOWN = 3;
     const LONG_COUNTDOWN_NOTICE = 30; // informational only — never clamped
     const LOAD_TIMEOUT_MS = 15000; // safety net for a next-video load that stalls without firing 'error'
+    const CHECK_WAIT_MS = 2000; // how long a transition waits for the pre-check of a candidate before switching anyway
+    const STREAMING_MIME = /mpegurl|dash\+xml/i; // HLS and DASH: played through the player's streamers
+    const STREAMING_URL = /\.(m3u8|mpd)(\?|#|$)/i;
     const PLACEHOLDER_TITLE = 'Next video';
     const BUTTON_OFF_CLASS = 'fluid_autoplay_off';
     const OPEN_CLASS = 'fluid_autoplay_overlay_open';
@@ -28,6 +31,10 @@ export default function (playerInstance) {
     let onVisibilityChange = null;
     let toggleButton = null;
     let toggleFocusedByPointer = false; // how the toggle got focus: pointer (click) or keyboard (Tab)
+    let pointerOverPlayer = false;
+    let retryPending = false; // a re-request of the suggested list is in flight (Scenario 11.7)
+    let transitionId = 0; // bumped when a transition is abandoned, so its late callbacks are ignored
+    let candidateCheck = null; // { url, startedAt, promise, resolve } for the candidate being pre-checked
 
     const autoPlayOptions = () => playerInstance.displayOptions.layoutControls.autoPlayNextVideo || {};
     const isConfigured = () => !!playerInstance.displayOptions.suggestedVideos.configUrl;
@@ -82,18 +89,13 @@ export default function (playerInstance) {
             return DEFAULT_COUNTDOWN;
         }
 
-        // The countdown drives a once-per-second integer display, so a fractional value is rounded to whole seconds.
-        const seconds = Math.round(value);
-
-        if (seconds !== value) {
-            console.info(`[FluidPlayer] autoPlayNextVideo.countdown value ${value} was rounded to ${seconds} second(s).`);
+        // Values of 3 or above are used as configured, fractions included (Scenario 2.4). The overlay shows whole
+        // seconds, rounded up.
+        if (value > LONG_COUNTDOWN_NOTICE) {
+            console.info(`[FluidPlayer] autoPlayNextVideo.countdown value ${value} is unusually long (>${LONG_COUNTDOWN_NOTICE}s); using it as configured.`);
         }
 
-        if (seconds > LONG_COUNTDOWN_NOTICE) {
-            console.info(`[FluidPlayer] autoPlayNextVideo.countdown value ${seconds} is unusually long (>${LONG_COUNTDOWN_NOTICE}s); using it as configured.`);
-        }
-
-        return seconds;
+        return value;
     };
 
     // --- Feature availability (Scenario 1) ---
@@ -105,18 +107,30 @@ export default function (playerInstance) {
 
     // Asked by the player's global keyboard handler (captureKey in fluidplayer.js) before it runs a shortcut. Returns
     // true for the keys the autoplay UI handles itself, so captureKey lets them through:
-    // - overlay open: Escape and Tab always; Enter/Space only when focus is on an overlay button.
+    // - overlay open: Escape and Tab when they are meant for this player (see keyIsForThisPlayer); Enter/Space only
+    //   when focus is on an overlay button.
     // - overlay closed: Enter/Space only when the toggle was reached with the keyboard (Scenario 9.2). After a mouse
     //   click the toggle behaves like any other control-bar button: Space pauses, m/f/arrows keep working.
     playerInstance.autoPlayOwnsKey = (event) => {
         if (overlay) {
             if (event.key === 'Escape' || event.key === 'Tab') {
-                return true;
+                return keyIsForThisPlayer();
             }
             return isActivationKey(event) && overlay.contains(document.activeElement);
         }
         return isActivationKey(event) && toggleHasKeyboardFocus();
     };
+
+    // Escape and Tab act on this player's overlay only when focus is inside the player, or when nothing has focus
+    // (focus on <body>) and the pointer is over the player. Keys typed in the rest of the page, or meant for another
+    // player on it, are left alone.
+    function keyIsForThisPlayer() {
+        const active = document.activeElement;
+        if (active && active !== document.body && active !== document.documentElement) {
+            return playerInstance.domRef.wrapper.contains(active);
+        }
+        return pointerOverPlayer;
+    }
 
     function toggleHasKeyboardFocus() {
         return !!toggleButton && document.activeElement === toggleButton && !toggleFocusedByPointer;
@@ -136,6 +150,12 @@ export default function (playerInstance) {
 
     // --- End of the main video (called by onMainVideoEnded once post-roll ads are done) ---
     playerInstance.onAutoPlayVideoEnded = () => {
+        // One end of video, one decision. The end-of-video flow can run twice for the same end (Firefox runs it again
+        // when the player switches back from a post-roll ad); a countdown, transition or retry already under way owns it.
+        if (overlay || isTransitioning || retryPending) {
+            return;
+        }
+
         // Feature unavailable or toggled off: the FP-271 end-of-video behaviour, unchanged (Scenario 6).
         if (!playerInstance.isAutoPlayAvailable() || !playerInstance.autoPlayToggledOn) {
             playerInstance.displaySuggestedVideos();
@@ -152,7 +172,9 @@ export default function (playerInstance) {
         // (Scenario 11.5). A successful but empty list is a normal end of queue: no retry, no warning (Scenario 11.8).
         if (playerInstance.suggestedVideosList === null && typeof playerInstance.generateSuggestedVideoList === 'function') {
             const player = playerInstance.domRef.player;
+            retryPending = true;
             Promise.resolve(playerInstance.generateSuggestedVideoList()).then(() => {
+                retryPending = false;
                 // The viewer may have replayed the video or picked a tile while the request was in flight.
                 if (!player.ended || isTransitioning || overlay) {
                     return;
@@ -217,8 +239,17 @@ export default function (playerInstance) {
             });
         }
 
-        // Scenario 11.2 — tidy up if the player is destroyed mid-countdown.
-        playerInstance.destructors.push(() => teardownCountdown());
+        const wrapper = playerInstance.domRef.wrapper;
+        wrapper.addEventListener('mouseenter', () => { pointerOverPlayer = true; });
+        wrapper.addEventListener('mouseleave', () => { pointerOverPlayer = false; });
+
+        // Scenario 11.2 — tidy up if the player is destroyed mid-countdown or mid-transition.
+        playerInstance.destructors.push(() => {
+            transitionId += 1;
+            stopCandidateCheck();
+            detachPlayDuringCheck();
+            teardownCountdown();
+        });
     };
 
     function updateButton(button) {
@@ -293,6 +324,10 @@ export default function (playerInstance) {
 
     // --- Countdown overlay (FP-446 / Scenario 2, 8, 9, 10) ---
     playerInstance.startAutoPlayCountdown = () => {
+        if (overlay || isTransitioning) {
+            return;
+        }
+
         nextVideo = playerInstance.getNextSuggestedVideo();
 
         if (!nextVideo) {
@@ -305,7 +340,7 @@ export default function (playerInstance) {
         playerInstance.hideSuggestedVideos();
 
         remainingSeconds = playerInstance.getAutoPlayCountdown();
-        buildOverlay(nextVideo, remainingSeconds);
+        buildOverlay(nextVideo, shownSeconds());
 
         emit('autoPlayCountdownStarted', {
             nextVideoId: nextVideo.id,
@@ -314,7 +349,10 @@ export default function (playerInstance) {
         });
 
         // A single, non-ticking announcement (Scenario 9).
-        announce(`Next video starts in ${remainingSeconds} seconds. Cancel or play now.`);
+        announce(`Next video starts in ${shownSeconds()} seconds. Cancel or play now.`);
+
+        // Check that the next video loads while the viewer reads the overlay, so a broken one costs no time later.
+        startCandidateCheck(nextVideo);
 
         startTimer();
         attachVisibilityPause();
@@ -334,6 +372,9 @@ export default function (playerInstance) {
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-label', 'Autoplay next video');
+        // Focusable by script and click only: a click on the overlay background keeps focus inside the player, so
+        // Escape still applies to it (Scenario 3.1, 9).
+        overlay.setAttribute('tabindex', '-1');
 
         const panel = createElement('div', 'fluid_autoplay_panel');
 
@@ -378,8 +419,8 @@ export default function (playerInstance) {
         overlay.appendChild(panel);
 
         playerInstance.domRef.wrapper.appendChild(overlay);
-        // Escape and Tab are handled at document level, so they work wherever focus is while the overlay is open
-        // (e.g. after a click on the overlay background moved focus to <body>).
+        // Escape and Tab are listened to on the document so they still work when focus has left the overlay (e.g. to
+        // <body>); keyIsForThisPlayer() decides whether a key is meant for this player.
         document.addEventListener('keydown', onOverlayKeydown);
         // Keep the control bar visible and above the overlay so autoplay can be toggled off mid-countdown (Scenario 5).
         playerInstance.domRef.wrapper.classList.add('fluid_autoplay_active');
@@ -395,7 +436,7 @@ export default function (playerInstance) {
     // Escape acts as Cancel; Tab is trapped between Cancel and Play now, and brings focus back into the overlay if it
     // had left it (Scenario 3.1, 9).
     function onOverlayKeydown(event) {
-        if (!overlay) {
+        if (!overlay || (event.key !== 'Escape' && event.key !== 'Tab') || !keyIsForThisPlayer()) {
             return;
         }
 
@@ -417,7 +458,7 @@ export default function (playerInstance) {
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
 
-        if (!overlay.contains(document.activeElement)) {
+        if (!focusable.includes(document.activeElement)) {
             event.preventDefault();
             (event.shiftKey ? last : first).focus();
         } else if (event.shiftKey && document.activeElement === first) {
@@ -429,31 +470,39 @@ export default function (playerInstance) {
         }
     }
 
+    // Whole seconds as shown to the viewer: 3.5 s left shows as 4.
+    const shownSeconds = () => Math.ceil(Math.max(remainingSeconds, 0));
+
+    // Counts down in steps: the fraction of a fractional countdown first (3.5 -> 3 after 0.5 s), then whole seconds.
     function startTimer() {
         stopTimer();
-        countdownTimer = setInterval(() => {
-            remainingSeconds -= 1;
-            updateTimerText(remainingSeconds);
+        const step = (remainingSeconds % 1) || 1;
+        countdownTimer = window.setTimeout(() => {
+            countdownTimer = null;
+            remainingSeconds = Math.max(Math.round((remainingSeconds - step) * 1000) / 1000, 0);
+            updateTimerText();
             if (remainingSeconds <= 0) {
                 playerInstance.completeAutoPlay();
+            } else {
+                startTimer();
             }
-        }, 1000);
+        }, step * 1000);
     }
 
     function stopTimer() {
         if (countdownTimer !== null) {
-            clearInterval(countdownTimer);
+            window.clearTimeout(countdownTimer);
             countdownTimer = null;
         }
     }
 
-    function updateTimerText(seconds) {
+    function updateTimerText() {
         if (!overlay) {
             return;
         }
         const secondsEl = overlay.querySelector('.fluid_autoplay_seconds');
         if (secondsEl) {
-            secondsEl.textContent = String(Math.max(seconds, 0));
+            secondsEl.textContent = String(shownSeconds());
         }
     }
 
@@ -516,7 +565,7 @@ export default function (playerInstance) {
             return;
         }
         const video = nextVideo;
-        const secondsLeft = Math.max(remainingSeconds, 0);
+        const secondsLeft = shownSeconds();
         teardownCountdown();
         // Play now wins the race at zero: only autoPlayPlayNow is emitted, never autoPlayCompleted (Scenario 11.4).
         emit('autoPlayPlayNow', { remainingSeconds: secondsLeft });
@@ -536,7 +585,8 @@ export default function (playerInstance) {
         if (!isCountingDown() && !overlay) {
             return false;
         }
-        const secondsLeft = Math.max(remainingSeconds, 0);
+        const secondsLeft = shownSeconds();
+        stopCandidateCheck();
         teardownCountdown();
         if (reportCancelled) {
             emit('autoPlayCancelled', { remainingSeconds: secondsLeft });
@@ -545,8 +595,9 @@ export default function (playerInstance) {
     }
 
     // Reuses the FP-271 click pipeline so the chained configUrl refresh happens exactly as for a manual click
-    // (Scenario 2.7). On a load failure it walks to the next item of the batch; if all fail it falls back to the
-    // existing end-of-video state (Scenario 11.1).
+    // (Scenario 2.7). Each candidate is checked before the player switches to it: a video that fails to load is
+    // skipped without touching the player, so it never refreshes the suggested list, and when every candidate fails
+    // the original video is still there in its end-of-video state (Scenario 11.1).
     function transitionTo(video) {
         if (!video) {
             playerInstance.displaySuggestedVideos();
@@ -555,18 +606,43 @@ export default function (playerInstance) {
 
         const batch = Array.isArray(playerInstance.suggestedVideosList) ? playerInstance.suggestedVideosList.slice() : [video];
         isTransitioning = true;
-        attemptPlay(batch, 0);
+        transitionId += 1;
+        playerInstance.toggleLoader(true);
+        // Until the player switches, the viewer can still press Play on the video that just ended: stay on it.
+        playerInstance.domRef.player.addEventListener('play', abandonTransition);
+        attemptPlay(batch, 0, transitionId);
     }
 
-    function attemptPlay(batch, index) {
+    function attemptPlay(batch, index, id) {
+        if (id !== transitionId) {
+            return;
+        }
+
         if (index >= batch.length) {
             console.warn('[FP_WARNING] All suggested videos failed to load; falling back to end-of-video state.');
-            isTransitioning = false;
+            endTransition();
             playerInstance.displaySuggestedVideos();
             return;
         }
 
         const candidate = batch[index];
+        checkCandidate(candidate).then((result) => {
+            if (id !== transitionId) {
+                return;
+            }
+            if (result === 'broken') {
+                // No retry on the same item: move to the next (Scenario 11.1).
+                attemptPlay(batch, index + 1, id);
+                return;
+            }
+            switchTo(candidate, () => attemptPlay(batch, index + 1, id));
+        });
+    }
+
+    // Switches the player to the candidate and watches the load. Used when the check passed or could not tell (a
+    // stream, or a browser that doesn't preload): if the load still fails, the walk goes on to the next item.
+    function switchTo(candidate, onFailed) {
+        detachPlayDuringCheck();
         const player = playerInstance.domRef.player;
         let settled = false;
         let loadTimeout = null;
@@ -577,8 +653,7 @@ export default function (playerInstance) {
             }
             settled = true;
             cleanup();
-            // No retry on the same item — move to the next (Scenario 11.1).
-            attemptPlay(batch, index + 1);
+            onFailed();
         };
 
         const onPlaying = () => {
@@ -588,6 +663,7 @@ export default function (playerInstance) {
             settled = true;
             cleanup();
             isTransitioning = false;
+            stopCandidateCheck();
         };
 
         const cleanup = () => {
@@ -609,6 +685,85 @@ export default function (playerInstance) {
             playerInstance.clickSuggestedVideo(candidate.sources, candidate.subtitles, candidate.configUrl);
         } catch (error) {
             onError();
+        }
+    }
+
+    // The viewer pressed Play on the ended video while a candidate was being checked.
+    function abandonTransition() {
+        transitionId += 1;
+        stopCandidateCheck();
+        endTransition();
+    }
+
+    function endTransition() {
+        isTransitioning = false;
+        stopCandidateCheck();
+        detachPlayDuringCheck();
+        playerInstance.toggleLoader(false);
+    }
+
+    function detachPlayDuringCheck() {
+        playerInstance.domRef.player.removeEventListener('play', abandonTransition);
+    }
+
+    // --- Candidate check ---
+    // Loads the candidate's metadata in a detached <video>, without touching the player. Resolves 'ok' (it loads),
+    // 'broken' (the browser reports an error) or, after CHECK_WAIT_MS without an answer, 'unknown'. Only 'broken'
+    // skips a candidate, so a browser that doesn't preload never loses a working video.
+    function checkCandidate(candidate) {
+        const source = candidate && Array.isArray(candidate.sources) ? candidate.sources[0] : null;
+        if (!source || !source.url) {
+            return Promise.resolve('broken');
+        }
+        // HLS and DASH need the player's streamers; a bare <video> can't tell whether they play.
+        if (isStream(source)) {
+            return Promise.resolve('unknown');
+        }
+        const check = startCandidateCheck(candidate);
+        const wait = Math.max(CHECK_WAIT_MS - (Date.now() - check.startedAt), 0);
+        return Promise.race([
+            check.promise,
+            new Promise((resolve) => window.setTimeout(() => resolve('unknown'), wait))
+        ]);
+    }
+
+    const isStream = (source) => STREAMING_MIME.test(source.mimeType || '') || STREAMING_URL.test(source.url);
+
+    function startCandidateCheck(candidate) {
+        const source = candidate && Array.isArray(candidate.sources) ? candidate.sources[0] : null;
+        if (!source || !source.url || isStream(source)) {
+            return null;
+        }
+        if (candidateCheck && candidateCheck.url === source.url) {
+            return candidateCheck;
+        }
+        stopCandidateCheck();
+
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.muted = true;
+
+        const check = { url: source.url, startedAt: Date.now() };
+        check.promise = new Promise((resolve) => {
+            check.resolve = resolve;
+            probe.addEventListener('loadedmetadata', () => resolve('ok'), { once: true });
+            probe.addEventListener('error', () => resolve('broken'), { once: true });
+        });
+        // Once answered, stop the download.
+        check.promise.then(() => {
+            probe.removeAttribute('src');
+            probe.load();
+        });
+
+        probe.src = source.url;
+        candidateCheck = check;
+        return check;
+    }
+
+    function stopCandidateCheck() {
+        if (candidateCheck) {
+            candidateCheck.resolve('unknown');
+            candidateCheck = null;
         }
     }
 

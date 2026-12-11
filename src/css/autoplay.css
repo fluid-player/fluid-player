@@ -32,6 +32,11 @@
 }
 
 /* --- Countdown overlay --- */
+/* The overlay takes focus only from a click on its background (tabindex -1); the buttons show the focus ring. */
+.fluid_video_wrapper .fluid_autoplay_overlay:focus {
+    outline: none;
+}
+
 .fluid_video_wrapper .fluid_autoplay_overlay {
     position: absolute;
     /* Leave the control bar reachable at the bottom instead of covering it (Scenario 5). */
