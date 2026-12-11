@@ -17,6 +17,7 @@ export default function (playerInstance) {
     const PLACEHOLDER_TITLE = 'Next video';
     const BUTTON_OFF_CLASS = 'fluid_autoplay_off';
     const OPEN_CLASS = 'fluid_autoplay_overlay_open';
+    const ACTIVATION_KEYS = ['Enter', ' ', 'Spacebar'];
 
     let countdownTimer = null; // setInterval id while counting down
     let remainingSeconds = 0;
@@ -25,10 +26,13 @@ export default function (playerInstance) {
     let nextVideo = null; // the item being counted down to
     let isTransitioning = false; // guards the Cancel/Play now/complete races (Scenario 11.3/11.4)
     let onVisibilityChange = null;
+    let toggleButton = null;
+    let toggleFocusedByPointer = false; // how the toggle got focus: pointer (click) or keyboard (Tab)
 
     const autoPlayOptions = () => playerInstance.displayOptions.layoutControls.autoPlayNextVideo || {};
     const isConfigured = () => !!playerInstance.displayOptions.suggestedVideos.configUrl;
     const isCountingDown = () => countdownTimer !== null;
+    const isActivationKey = (event) => ACTIVATION_KEYS.includes(event.key);
 
     const createElement = (tag, className, text) => {
         const element = document.createElement(tag);
@@ -72,16 +76,17 @@ export default function (playerInstance) {
             return DEFAULT_COUNTDOWN;
         }
 
+        // The minimum applies to the configured value itself, before any rounding (Scenario 2.4): 2.6 is below 3.
+        if (value < MIN_COUNTDOWN) {
+            console.warn(`[FP_WARNING] autoPlayNextVideo.countdown value ${value} is below the minimum of ${MIN_COUNTDOWN}; falling back to default ${DEFAULT_COUNTDOWN}.`);
+            return DEFAULT_COUNTDOWN;
+        }
+
         // The countdown drives a once-per-second integer display, so a fractional value is rounded to whole seconds.
         const seconds = Math.round(value);
 
         if (seconds !== value) {
             console.info(`[FluidPlayer] autoPlayNextVideo.countdown value ${value} was rounded to ${seconds} second(s).`);
-        }
-
-        if (seconds < MIN_COUNTDOWN) {
-            console.warn(`[FP_WARNING] autoPlayNextVideo.countdown value ${value} is below the minimum of ${MIN_COUNTDOWN}; falling back to default ${DEFAULT_COUNTDOWN}.`);
-            return DEFAULT_COUNTDOWN;
         }
 
         if (seconds > LONG_COUNTDOWN_NOTICE) {
@@ -95,9 +100,27 @@ export default function (playerInstance) {
     // The toggle exists only when the feature is enabled AND a suggestedVideos.configUrl is present.
     playerInstance.isAutoPlayAvailable = () => !!autoPlayOptions().enabled && isConfigured();
 
-    // True while the countdown overlay is on screen. The player's global keyboard handler yields to the overlay
-    // (Escape, Tab trap, Space/Enter on the overlay buttons) while this is true — see captureKey in fluidplayer.js.
+    // True while the countdown overlay is on screen.
     playerInstance.isAutoPlayOverlayOpen = () => overlay !== null;
+
+    // Asked by the player's global keyboard handler (captureKey in fluidplayer.js) before it runs a shortcut. Returns
+    // true for the keys the autoplay UI handles itself, so captureKey lets them through:
+    // - overlay open: Escape and Tab always; Enter/Space only when focus is on an overlay button.
+    // - overlay closed: Enter/Space only when the toggle was reached with the keyboard (Scenario 9.2). After a mouse
+    //   click the toggle behaves like any other control-bar button: Space pauses, m/f/arrows keep working.
+    playerInstance.autoPlayOwnsKey = (event) => {
+        if (overlay) {
+            if (event.key === 'Escape' || event.key === 'Tab') {
+                return true;
+            }
+            return isActivationKey(event) && overlay.contains(document.activeElement);
+        }
+        return isActivationKey(event) && toggleHasKeyboardFocus();
+    };
+
+    function toggleHasKeyboardFocus() {
+        return !!toggleButton && document.activeElement === toggleButton && !toggleFocusedByPointer;
+    }
 
     // The first item of the retained suggested-videos list, or null when the queue is empty / not yet loaded.
     playerInstance.getNextSuggestedVideo = () => {
@@ -110,6 +133,42 @@ export default function (playerInstance) {
         playerInstance.isAutoPlayAvailable()
         && !!playerInstance.autoPlayToggledOn
         && !!playerInstance.getNextSuggestedVideo();
+
+    // --- End of the main video (called by onMainVideoEnded once post-roll ads are done) ---
+    playerInstance.onAutoPlayVideoEnded = () => {
+        // Feature unavailable or toggled off: the FP-271 end-of-video behaviour, unchanged (Scenario 6).
+        if (!playerInstance.isAutoPlayAvailable() || !playerInstance.autoPlayToggledOn) {
+            playerInstance.displaySuggestedVideos();
+            return;
+        }
+
+        if (playerInstance.getNextSuggestedVideo()) {
+            playerInstance.startAutoPlayCountdown();
+            return;
+        }
+
+        // No next video. A null list means the last refresh failed: retry the now-current video's configUrl once at
+        // this end and decide when it returns (Scenario 11.7). Success with a list -> countdown; failure -> end state
+        // (Scenario 11.5). A successful but empty list is a normal end of queue: no retry, no warning (Scenario 11.8).
+        if (playerInstance.suggestedVideosList === null && typeof playerInstance.generateSuggestedVideoList === 'function') {
+            const player = playerInstance.domRef.player;
+            Promise.resolve(playerInstance.generateSuggestedVideoList()).then(() => {
+                // The viewer may have replayed the video or picked a tile while the request was in flight.
+                if (!player.ended || isTransitioning || overlay) {
+                    return;
+                }
+                if (playerInstance.shouldAutoPlayNextVideo()) {
+                    playerInstance.startAutoPlayCountdown();
+                } else {
+                    playerInstance.displaySuggestedVideos();
+                }
+            });
+            return;
+        }
+
+        playerInstance.debugMessage('Autoplay is on but the suggested-videos queue is empty; showing the end-of-video grid.');
+        playerInstance.displaySuggestedVideos();
+    };
 
     // --- Toggle button + persistence (FP-445 / Scenario 1, 5, 7) ---
     playerInstance.initAutoPlay = () => {
@@ -130,6 +189,7 @@ export default function (playerInstance) {
         playerInstance.autoPlayToggledOn = autoPlayOptions().defaultState !== false;
 
         if (button) {
+            toggleButton = button;
             button.style.display = 'inline-block';
             button.setAttribute('tabindex', '0');
             updateButton(button);
@@ -139,10 +199,17 @@ export default function (playerInstance) {
                 '.fluid_control_autoplay',
                 () => playerInstance.toggleAutoPlay(undefined, true)
             );
-            // The toggle is a <div>, so Space/Enter are wired explicitly (Scenario 9.2). The player's global
-            // keyboard handler yields to the toggle while it is focused (see captureKey), so these keys reach here.
+
+            // Remember whether focus came from a pointer (click) or the keyboard (Tab). Only keyboard focus makes
+            // Space/Enter toggle autoplay (Scenario 9.2); the pointer case is handled like any other control button.
+            button.addEventListener('pointerdown', () => { toggleFocusedByPointer = true; });
+            button.addEventListener('blur', () => { toggleFocusedByPointer = false; });
+
+            // The toggle is a <div>, so Space/Enter are wired explicitly. captureKey lets these keys through only for
+            // keyboard focus; the check here also covers the case where captureKey is not attached (mouse outside
+            // the player).
             button.addEventListener('keydown', (event) => {
-                if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                if (isActivationKey(event) && toggleHasKeyboardFocus()) {
                     event.preventDefault();
                     event.stopPropagation();
                     playerInstance.toggleAutoPlay(undefined, true);
@@ -188,9 +255,10 @@ export default function (playerInstance) {
 
         emit('autoPlayToggled', { enabled: next });
 
-        // Turning autoplay off during a countdown cancels it and closes the overlay (Scenario 5).
-        if (!next && (isCountingDown() || overlay)) {
-            playerInstance.cancelAutoPlayCountdown();
+        // Turning autoplay off during a countdown closes it and shows the grid (Scenario 5). Only autoPlayToggled is
+        // reported: autoPlayCancelled is for Cancel and Escape (event table).
+        if (!next && abortCountdown(false)) {
+            playerInstance.displaySuggestedVideos();
         }
     };
 
@@ -228,7 +296,7 @@ export default function (playerInstance) {
         nextVideo = playerInstance.getNextSuggestedVideo();
 
         if (!nextVideo) {
-            // Queue legitimately exhausted — fall back to the existing end-of-video state (Scenario 11.5, end-of-queue).
+            // Queue legitimately exhausted — fall back to the existing end-of-video state (Scenario 11.8).
             playerInstance.displaySuggestedVideos();
             return;
         }
@@ -250,6 +318,7 @@ export default function (playerInstance) {
 
         startTimer();
         attachVisibilityPause();
+        attachReplayCancel();
 
         // Suppress auto-advance while the tab is hidden: if the countdown starts on a backgrounded tab, hold the
         // timer until the viewer returns (visibilitychange restarts it). Autoplay should not fire out of sight.
@@ -307,9 +376,11 @@ export default function (playerInstance) {
         panel.appendChild(actions);
 
         overlay.appendChild(panel);
-        overlay.addEventListener('keydown', onOverlayKeydown);
 
         playerInstance.domRef.wrapper.appendChild(overlay);
+        // Escape and Tab are handled at document level, so they work wherever focus is while the overlay is open
+        // (e.g. after a click on the overlay background moved focus to <body>).
+        document.addEventListener('keydown', onOverlayKeydown);
         // Keep the control bar visible and above the overlay so autoplay can be toggled off mid-countdown (Scenario 5).
         playerInstance.domRef.wrapper.classList.add('fluid_autoplay_active');
         if (typeof playerInstance.showControlBar === 'function') {
@@ -321,15 +392,20 @@ export default function (playerInstance) {
         cancelButton.focus({ preventScroll: true });
     }
 
-    // Escape acts as Cancel; Tab is trapped between Cancel and Play now (Scenario 9).
+    // Escape acts as Cancel; Tab is trapped between Cancel and Play now, and brings focus back into the overlay if it
+    // had left it (Scenario 3.1, 9).
     function onOverlayKeydown(event) {
+        if (!overlay) {
+            return;
+        }
+
         if (event.key === 'Escape') {
             event.preventDefault();
             playerInstance.cancelAutoPlayCountdown();
             return;
         }
 
-        if (event.key !== 'Tab' || !overlay) {
+        if (event.key !== 'Tab') {
             return;
         }
 
@@ -341,7 +417,10 @@ export default function (playerInstance) {
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
 
-        if (event.shiftKey && document.activeElement === first) {
+        if (!overlay.contains(document.activeElement)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && document.activeElement === first) {
             event.preventDefault();
             last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -398,6 +477,25 @@ export default function (playerInstance) {
         }
     }
 
+    // Playing or seeking the video that just ended means the viewer wants to keep watching it: close the countdown
+    // without switching. Nothing else is emitted; when the replay ends, the end-of-video flow runs again.
+    function onReplay() {
+        if (!isTransitioning) {
+            abortCountdown(false);
+        }
+    }
+
+    function attachReplayCancel() {
+        detachReplayCancel();
+        playerInstance.domRef.player.addEventListener('play', onReplay);
+        playerInstance.domRef.player.addEventListener('seeking', onReplay);
+    }
+
+    function detachReplayCancel() {
+        playerInstance.domRef.player.removeEventListener('play', onReplay);
+        playerInstance.domRef.player.removeEventListener('seeking', onReplay);
+    }
+
     // --- Transitions and races (Scenario 2.6, 4, 11.3, 11.4) ---
     playerInstance.completeAutoPlay = () => {
         if (isTransitioning) {
@@ -425,16 +523,26 @@ export default function (playerInstance) {
         transitionTo(video);
     };
 
+    // Cancel button and Escape (Scenario 3). Cancel wins the race at zero: autoplay does not trigger (Scenario 11.3).
     playerInstance.cancelAutoPlayCountdown = () => {
+        if (abortCountdown(true)) {
+            playerInstance.displaySuggestedVideos();
+        }
+    };
+
+    // Closes a running countdown without switching video. Returns false if there was none. Only Cancel/Escape report
+    // autoPlayCancelled (event table); toggling off and replaying close it silently.
+    function abortCountdown(reportCancelled) {
         if (!isCountingDown() && !overlay) {
-            return;
+            return false;
         }
         const secondsLeft = Math.max(remainingSeconds, 0);
         teardownCountdown();
-        emit('autoPlayCancelled', { remainingSeconds: secondsLeft });
-        // Cancel wins the race at zero: autoplay does not trigger (Scenario 11.3).
-        playerInstance.displaySuggestedVideos();
-    };
+        if (reportCancelled) {
+            emit('autoPlayCancelled', { remainingSeconds: secondsLeft });
+        }
+        return true;
+    }
 
     // Reuses the FP-271 click pipeline so the chained configUrl refresh happens exactly as for a manual click
     // (Scenario 2.7). On a load failure it walks to the next item of the batch; if all fail it falls back to the
@@ -452,7 +560,7 @@ export default function (playerInstance) {
 
     function attemptPlay(batch, index) {
         if (index >= batch.length) {
-            console.error('[FP_ERROR] All suggested videos failed to load; falling back to end-of-video state.');
+            console.warn('[FP_WARNING] All suggested videos failed to load; falling back to end-of-video state.');
             isTransitioning = false;
             playerInstance.displaySuggestedVideos();
             return;
@@ -522,8 +630,8 @@ export default function (playerInstance) {
     }
 
     function removeOverlay() {
+        document.removeEventListener('keydown', onOverlayKeydown);
         if (overlay) {
-            overlay.removeEventListener('keydown', onOverlayKeydown);
             overlay.remove();
             overlay = null;
         }
@@ -535,6 +643,7 @@ export default function (playerInstance) {
     function teardownCountdown() {
         stopTimer();
         detachVisibilityPause();
+        detachReplayCancel();
         removeOverlay();
         nextVideo = null;
         remainingSeconds = 0;

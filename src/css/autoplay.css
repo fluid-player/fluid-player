@@ -1,13 +1,16 @@
 /* Auto Play Next Video (FP-323). The overlay styles itself from CSS custom properties with safe fallbacks, so it
    works standalone on master and will pick up the FP-362 design tokens automatically if/when they are present. */
 
-/* --- Control-bar toggle icon (desktop / landscape) --- */
-.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_button.fluid_button_autoplay:before {
+/* --- Control-bar toggle icon ---
+   The box (24x24) and the ::before (content, position, opacity) come from the shared button rules in
+   fluidplayer.css. These rules only swap the image. They include .fluid_controls_right so they outrank the shared
+   ::before rule, which sets the generic icon sprite and is declared after this imported file. */
+.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_right .fluid_button.fluid_button_autoplay:before {
     background: url('../static/autoplay-toggle-on.svg') no-repeat 0 0;
     background-size: 20px;
 }
 
-.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_button.fluid_button_autoplay.fluid_autoplay_off:before {
+.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_right .fluid_button.fluid_button_autoplay.fluid_autoplay_off:before {
     background: url('../static/autoplay-toggle-off.svg') no-repeat 0 0;
     background-size: 20px;
 }

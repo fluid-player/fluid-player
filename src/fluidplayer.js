@@ -663,17 +663,11 @@ const fluidPlayerClass = function () {
         // Event listener doesn't wait on flags to be flipped from post roll ads, needs small time out to compensate
         setTimeout(() => {
             if (!self.isCurrentlyPlayingAd && self.displayOptions.suggestedVideos.configUrl) {
-                // Autoplay next video (FP-323): when the toggle is on and a next video exists, run the countdown
-                // overlay instead of showing the grid; otherwise keep the existing FP-271 end-of-video behaviour.
-                if (self.shouldAutoPlayNextVideo && self.shouldAutoPlayNextVideo()) {
-                    self.startAutoPlayCountdown();
+                // Autoplay next video (FP-323) decides between the countdown, a retry of a failed suggested-videos
+                // refresh and the existing FP-271 end-of-video grid (which it shows when autoplay is off).
+                if (self.onAutoPlayVideoEnded) {
+                    self.onAutoPlayVideoEnded();
                 } else {
-                    // Autoplay available and on, but the suggested-videos queue is empty. Per Scenario 11.8 this is a
-                    // normal end-state (no warning), so leave a debug-only breadcrumb and show the end-of-video grid.
-                    if (self.isAutoPlayAvailable && self.isAutoPlayAvailable()
-                        && self.autoPlayToggledOn && !self.getNextSuggestedVideo()) {
-                        console.debug('[FP_DEBUG] Autoplay is on but the suggested-videos queue is empty; showing the end-of-video grid.');
-                    }
                     self.displaySuggestedVideos();
                 }
             }
@@ -1591,14 +1585,10 @@ const fluidPlayerClass = function () {
         }
 
         self.captureKey = event => {
-            // Autoplay (FP-323): while the countdown overlay is open, or while the autoplay toggle itself is focused,
-            // yield the keyboard to them (Escape/Tab in the overlay, Space/Enter on the toggle) instead of running the
-            // player's global shortcuts. Return before stopPropagation so the event reaches those handlers.
-            const active = document.activeElement;
-            if (
-                (self.isAutoPlayOverlayOpen && self.isAutoPlayOverlayOpen()) ||
-                (active && active.classList && active.classList.contains('fluid_control_autoplay'))
-            ) {
+            // Autoplay (FP-323): let through the keys the autoplay UI handles itself (Escape/Tab and the overlay
+            // buttons while the countdown is open; Space/Enter on the toggle when it was reached with the keyboard).
+            // Every other key, including Space after a mouse click on the toggle, runs the usual shortcuts.
+            if (self.autoPlayOwnsKey && self.autoPlayOwnsKey(event)) {
                 return;
             }
 
