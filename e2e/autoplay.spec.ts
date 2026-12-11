@@ -26,6 +26,9 @@ const seconds = (page: Page) => page.locator('.fluid_autoplay_seconds');
 const events = (page: Page): Promise<Event[]> => page.evaluate(() => (window as any).autoPlayEvents);
 const eventNames = async (page: Page) => (await events(page)).map((e) => e.name);
 const eventDetail = async (page: Page, name: string) => (await events(page)).find((e) => e.name === name)?.detail;
+/** The countdown text on screen when the countdown started (recorded by the fixture as the event fired). */
+const shownAtStart = async (page: Page) =>
+    ((await events(page)).find((e) => e.name === 'autoPlayCountdownStarted') as (Event & { shown?: string }) | undefined)?.shown;
 
 /** Opens the fixture with optional config overrides and waits until the suggested feed has loaded. */
 async function open(page: Page, overrides?: object, feedPath: string | null = FEED_A) {
@@ -206,12 +209,13 @@ test.describe('autoplay next video (FP-323)', () => {
         expect(await eventNames(page)).not.toContain('autoPlayPlayNow');
     });
 
-    test('T09 countdown values follow the AC boundaries, minimum checked before rounding (AC 2.3, 2.4)', async ({ page }) => {
+    test('T09 countdown values follow the AC boundaries, minimum checked on the configured value (AC 2.3, 2.4)', async ({ page }) => {
         test.setTimeout(120000);
         const messages = collectConsole(page);
         const cases: { value: unknown; shows: string; warning: boolean; longNotice?: boolean }[] = [
             { value: '__delete__', shows: '5', warning: false },
             { value: 3, shows: '3', warning: false },
+            { value: 3.5, shows: '4', warning: false },
             { value: 2.6, shows: '5', warning: true },
             { value: 2, shows: '5', warning: true },
             { value: 0, shows: '5', warning: true },
@@ -226,7 +230,7 @@ test.describe('autoplay next video (FP-323)', () => {
             await open(page, { layoutControls: { autoPlayNextVideo: { countdown: c.value } } });
             await playToEnd(page);
             await expectOverlayOpen(page);
-            await expect(seconds(page), `countdown ${JSON.stringify(c.value)}`).toHaveText(c.shows);
+            expect(await shownAtStart(page), `countdown ${JSON.stringify(c.value)}`).toBe(c.shows);
             const warned = messages.some((m) => m.type() === 'warning' && /countdown/.test(m.text()));
             expect(warned, `warning for countdown ${JSON.stringify(c.value)}`).toBe(c.warning);
             if (c.longNotice !== undefined) {
@@ -425,7 +429,6 @@ test.describe('autoplay next video (FP-323)', () => {
     // ---------- Scenario 11: errors ----------
 
     test('T20 a broken next video is skipped; when all fail the end state shows with a warning (AC 11.1)', async ({ page }) => {
-        test.setTimeout(200000);
         // First item broken: the second one plays.
         await routeFeed(page, '/static/e2e/autoplay_feed_first_broken.json', (items) => {
             items[0].sources[0].url = '/static/e2e/missing_clip.webm';
@@ -434,10 +437,7 @@ test.describe('autoplay next video (FP-323)', () => {
         await open(page, { suggestedVideos: { configUrl: '/static/e2e/autoplay_feed_first_broken.json' } }, '/static/e2e/autoplay_feed_first_broken.json');
         await playToEnd(page);
         await expectOverlayOpen(page);
-        // The skip always lands, but slowly: after a failed load, the next attempt's load or error is reported up to
-        // ~8 s late (measured in Chromium and Firefox). A bare <video> reports it at once; the delay comes from the
-        // FP-271 switch issuing several overlapping loads of the same URL (resetPlayer), not from autoplay.
-        await expectPlaying(page, NEXT_CLIP, 20000);
+        await expectPlaying(page, NEXT_CLIP);
 
         // Every item broken: back to the end state, one console warning.
         const messages = collectConsole(page);
@@ -446,8 +446,7 @@ test.describe('autoplay next video (FP-323)', () => {
         await open(page, { suggestedVideos: { configUrl: '/static/e2e/autoplay_feed_all_broken.json' } }, '/static/e2e/autoplay_feed_all_broken.json');
         await playToEnd(page);
         await expectOverlayOpen(page);
-        // Same late failure reporting as above, for each of the 12 items: allow up to 2 minutes.
-        await expect.poll(() => messages.find((m) => /All suggested videos failed/.test(m.text()))?.type(), { timeout: 120000 }).toBe('warning');
+        await expect.poll(() => messages.find((m) => /All suggested videos failed/.test(m.text()))?.type(), { timeout: 20000 }).toBe('warning');
         await expect(grid(page)).toBeVisible();
     });
 
@@ -577,5 +576,122 @@ test.describe('autoplay next video (FP-323)', () => {
             return !!hit && !!hit.closest('.fluid_control_autoplay');
         }, [box.x + box.width / 2, box.y + box.height / 2]);
         expect(onTop).toBe(true);
+    });
+
+    // ---------- Independent QA findings ----------
+
+    test('T28 after a post-roll ad the countdown starts once: one event, one overlay, one announcement (AC 2.1, 9)', async ({ page }) => {
+        await open(page, { vastOptions: { adList: [{ roll: 'postRoll', vastTag: '/static/e2e/autoplay_postroll.xml' }] } });
+        await page.evaluate(() => {
+            const w = window as any;
+            w.overlaysInserted = 0;
+            w.announcements = [];
+            new MutationObserver((records) => {
+                records.forEach((r) => r.addedNodes.forEach((n) => {
+                    if (n instanceof HTMLElement && n.classList.contains('fluid_autoplay_overlay')) { w.overlaysInserted += 1; }
+                }));
+                const live = document.querySelector('.fluid_autoplay_live');
+                if (live && live.textContent && w.announcements[w.announcements.length - 1] !== live.textContent) {
+                    w.announcements.push(live.textContent);
+                }
+            }).observe(document.body, { subtree: true, childList: true, characterData: true });
+        });
+        // Play the 3 s clip through (seeking to the very end can skip a post-roll, as on master), then the 3 s ad.
+        const started = Date.now();
+        await play(page);
+        await expectOverlayOpen(page);
+        expect(Date.now() - started).toBeGreaterThan(5000);
+        await page.waitForTimeout(1000);
+        expect((await eventNames(page)).filter((n) => n === 'autoPlayCountdownStarted')).toHaveLength(1);
+        expect(await page.evaluate(() => (window as any).overlaysInserted)).toBe(1);
+        expect(await page.evaluate(() => (window as any).announcements)).toHaveLength(1);
+        await expectPlaying(page, NEXT_CLIP);
+        expect((await eventNames(page)).filter((n) => n === 'autoPlayCompleted')).toHaveLength(1);
+    });
+
+    test('T29 when every next video fails, the original video is back in its end state and Play replays it (AC 11.1, 2.7)', async ({ page }) => {
+        const refreshes: string[] = [];
+        page.on('request', (r) => { if (/after_broken_/.test(r.url())) { refreshes.push(r.url()); } });
+        const messages = collectConsole(page);
+        const feed = '/static/e2e/autoplay_feed_every_broken.json';
+        await routeFeed(page, feed, (items) => items.map((item, i) => ({
+            ...item,
+            sources: [{ ...item.sources[0], url: `/static/e2e/missing_${i}.webm` }],
+            configUrl: `/static/e2e/after_broken_${i}.json`,
+        })));
+        await open(page, { suggestedVideos: { configUrl: feed } }, feed);
+        await playToEnd(page);
+        await expectOverlayOpen(page);
+        await expect.poll(() => messages.find((m) => /All suggested videos failed/.test(m.text()))?.type(), { timeout: 20000 }).toBe('warning');
+        await expect(grid(page)).toBeVisible();
+        // The end state of the original video, as on master.
+        expect(await currentSrc(page)).toContain(MAIN_CLIP);
+        // A video that never played doesn't refresh the suggested list (AC 2.7: "when the next video starts playing").
+        expect(refreshes).toEqual([]);
+        // Play replays the original video without errors (the 404s above are the browser's own network log).
+        const beforePlay = messages.length;
+        await hoverPlayer(page);
+        await page.locator('.fluid_control_playpause').click();
+        await expectPlaying(page, MAIN_CLIP);
+        await expect(grid(page)).toBeHidden();
+        expect(messages.slice(beforePlay).filter((m) => m.type() === 'error').map((m) => m.text())).toEqual([]);
+    });
+
+    test('T30 a broken next video is skipped quickly and only the video that plays refreshes the list (AC 11.1, 2.7)', async ({ page }) => {
+        const refreshes: string[] = [];
+        page.on('request', (r) => { if (/autoplay_feed_b\.json|after_broken_/.test(r.url())) { refreshes.push(r.url()); } });
+        const feed = '/static/e2e/autoplay_feed_first_two_broken.json';
+        await routeFeed(page, feed, (items) => {
+            [0, 1].forEach((i) => {
+                items[i].sources[0].url = `/static/e2e/missing_${i}.webm`;
+                items[i].configUrl = `/static/e2e/after_broken_${i}.json`;
+            });
+            return items;
+        });
+        await open(page, { suggestedVideos: { configUrl: feed } }, feed);
+        await playToEnd(page);
+        await expectOverlayOpen(page);
+        await page.waitForFunction(() => (window as any).autoPlayEvents.some((e: { name: string }) => e.name === 'autoPlayCompleted'));
+        await expectPlaying(page, NEXT_CLIP, 5000);
+        expect(refreshes.some((u) => /after_broken_/.test(u))).toBe(false);
+        expect(refreshes.some((u) => /autoplay_feed_b\.json/.test(u))).toBe(true);
+    });
+
+    test('T31 Escape and Tab typed elsewhere on the page are left alone (AC 3.1, 9)', async ({ page }) => {
+        await open(page, { layoutControls: { autoPlayNextVideo: { countdown: 10 } } });
+        await page.evaluate(() => {
+            const input = document.createElement('input');
+            input.id = 'site-search';
+            document.body.insertBefore(input, document.body.firstChild);
+        });
+        await playToEnd(page);
+        await expectOverlayOpen(page);
+        await page.mouse.move(5, 5); // pointer away from the player
+        await page.locator('#site-search').focus();
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Tab');
+        await expect(overlay(page)).toHaveCount(1);
+        expect(await eventNames(page)).not.toContain('autoPlayCancelled');
+        expect(await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.fluid_autoplay_overlay'))).toBe(false);
+        // Back in the player, Escape cancels.
+        await page.locator('.fluid_autoplay_playnow').focus();
+        await page.keyboard.press('Escape');
+        await expect(overlay(page)).toHaveCount(0);
+        expect(await eventNames(page)).toContain('autoPlayCancelled');
+    });
+
+    test('T32 a fractional countdown is used as configured (AC 2.4)', async ({ page }) => {
+        const messages = collectConsole(page);
+        await open(page, { layoutControls: { autoPlayNextVideo: { countdown: 3.5 } } });
+        await playToEnd(page);
+        await expectOverlayOpen(page);
+        expect(await shownAtStart(page)).toBe('4');
+        expect((await eventDetail(page, 'autoPlayCountdownStarted'))?.duration).toBe(3.5);
+        await page.waitForFunction(() => (window as any).autoPlayEvents.some((e: { name: string }) => e.name === 'autoPlayCompleted'));
+        const time = async (name: string) => (await page.evaluate(() => (window as any).autoPlayEvents)).find((e: Event & { time: number }) => e.name === name).time;
+        const elapsed = (await time('autoPlayCompleted')) - (await time('autoPlayCountdownStarted'));
+        expect(elapsed).toBeGreaterThan(3300);
+        expect(elapsed).toBeLessThan(3800);
+        expect(messages.some((m) => /countdown/.test(m.text()) && /round/i.test(m.text()))).toBe(false);
     });
 });

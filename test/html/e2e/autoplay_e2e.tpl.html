@@ -65,7 +65,15 @@
     ['autoPlayToggled', 'autoPlayCountdownStarted', 'autoPlayCancelled', 'autoPlayPlayNow', 'autoPlayCompleted']
         .forEach(function (name) {
             instance.on(name, function (event) {
-                window.autoPlayEvents.push({ name: name, detail: event && event.detail });
+                // shown: the countdown text on screen when the event fired (a fractional countdown shows its first value
+                // for less than a second, too briefly to poll for reliably).
+                var secondsEl = document.querySelector('.fluid_autoplay_seconds');
+                window.autoPlayEvents.push({
+                    name: name,
+                    detail: event && event.detail,
+                    time: performance.now(),
+                    shown: secondsEl ? secondsEl.textContent : null
+                });
             });
         });
 </script>

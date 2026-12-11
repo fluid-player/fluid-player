@@ -1,0 +1,21 @@
+<VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vast4.xsd" version="4.2">
+    <!-- Local 3 s linear ad, used as a post-roll by the autoplay e2e tests (FP-323). -->
+    <Ad id="1" adType="video">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>Local post-roll</AdTitle>
+            <Creatives>
+                <Creative sequence="1" id="1">
+                    <Linear>
+                        <Duration>00:00:03</Duration>
+                        <MediaFiles>
+                            <MediaFile id="1" delivery="progressive" type="video/webm" width="640" height="360">
+                                <![CDATA[ /static/e2e/video_3s.webm ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+</VAST>
