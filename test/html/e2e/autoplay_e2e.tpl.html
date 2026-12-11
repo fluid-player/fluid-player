@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Autoplay next video (FP-323)</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 760px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Local 3 s clip so the end of the video is reached quickly and playback doesn't depend on network or codecs. -->
+<video id="fluid-player-e2e-case">
+    <source src="/static/e2e/video_3s.webm" title="360p" type="video/webm"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Base config. A test can merge overrides through ?cfg=<json>; the value "__delete__" removes a key.
+    var config = {
+        suggestedVideos: {
+            configUrl: '/static/e2e/autoplay_feed_a.json',
+        },
+        layoutControls: {
+            autoPlayNextVideo: {
+                enabled: true,
+                defaultState: true,
+                countdown: 3,
+            },
+        },
+    };
+
+    function merge(target, source) {
+        Object.keys(source).forEach(function (key) {
+            var value = source[key];
+            if (value === '__delete__') {
+                delete target[key];
+            } else if (value && typeof value === 'object' && !Array.isArray(value)
+                && target[key] && typeof target[key] === 'object') {
+                merge(target[key], value);
+            } else {
+                target[key] = value;
+            }
+        });
+        return target;
+    }
+
+    var overrides = new URLSearchParams(location.search).get('cfg');
+    if (overrides) {
+        merge(config, JSON.parse(overrides));
+    }
+
+    var instance = fluidPlayer('fluid-player-e2e-case', config);
+    window.autoplayPlayer = instance;
+
+    // Record Event API calls so tests can assert them.
+    window.autoPlayEvents = [];
+    ['autoPlayToggled', 'autoPlayCountdownStarted', 'autoPlayCancelled', 'autoPlayPlayNow', 'autoPlayCompleted']
+        .forEach(function (name) {
+            instance.on(name, function (event) {
+                // shown: the countdown text on screen when the event fired (a fractional countdown shows its first value
+                // for less than a second, too briefly to poll for reliably).
+                var secondsEl = document.querySelector('.fluid_autoplay_seconds');
+                window.autoPlayEvents.push({
+                    name: name,
+                    detail: event && event.detail,
+                    time: performance.now(),
+                    shown: secondsEl ? secondsEl.textContent : null
+                });
+            });
+        });
+</script>
+
+</body>
+</html>
