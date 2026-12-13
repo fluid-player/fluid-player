@@ -222,6 +222,7 @@ const fluidPlayerClass = function () {
                     spriteImage: false,
                     spriteRelativePath: false
                 },
+                chapters: null,
                 htmlOnPauseBlock: {
                     html: null,
                     height: null,
@@ -338,6 +339,20 @@ const fluidPlayerClass = function () {
          */
         function overrideDefaults(defaults, options) {
             Object.keys(options).forEach(defaultKey => {
+                const value = options[defaultKey];
+
+                // A null default (e.g. layoutControls.chapters) takes a plain-object option as a shallow copy.
+                // Recursing into null would throw, so this only changes inputs that used to fail.
+                if (
+                    defaults[defaultKey] === null &&
+                    value !== null &&
+                    typeof value === 'object' &&
+                    Object.getPrototypeOf(value) === Object.prototype
+                ) {
+                    defaults[defaultKey] = { ...value };
+                    return;
+                }
+
                 if (
                     typeof options[defaultKey] === 'object' &&
                     options[defaultKey] !== null &&
