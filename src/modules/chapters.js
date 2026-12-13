@@ -395,7 +395,10 @@ export default function (playerInstance) {
 
         state.status = 'hidden';
 
-        if (!playerInstance.isCurrentlyPlayingAd) {
+        if (playerInstance.isCurrentlyPlayingAd) {
+            // Built during a linear ad: stays hidden until the content resumes
+            playerInstance.hideChapters();
+        } else {
             playerInstance.showChapters();
         }
     };
