@@ -87,6 +87,7 @@ export default function (playerInstance, options) {
                 playerInstance.isLiveStream = !!dashPlayer.isDynamic()
                 if (!!dashPlayer.isDynamic()) {
                     playerInstance.showLiveIndicator();
+                    playerInstance.disableChaptersForLive();
                 }
             });
 
@@ -124,6 +125,7 @@ export default function (playerInstance, options) {
                 playerInstance.isLiveStream = !!level.details.live;
                 if (!!level.details.live) {
                     playerInstance.showLiveIndicator();
+                    playerInstance.disableChaptersForLive();
                 } else {
                     playerInstance.hideLiveIndicator();
                 }
