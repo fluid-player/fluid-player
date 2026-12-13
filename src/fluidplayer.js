@@ -13,6 +13,7 @@ import StreamingModule from './modules/streaming';
 import UtilsModule from './modules/utils';
 import SuggestedVideosModule from './modules/suggestedVideos';
 import MiniPlayerModule from './modules/miniplayer';
+import ChaptersModule from './modules/chapters';
 
 const FP_MODULES = [
     VPAIDModule,
@@ -24,7 +25,8 @@ const FP_MODULES = [
     StreamingModule,
     UtilsModule,
     SuggestedVideosModule,
-    MiniPlayerModule
+    MiniPlayerModule,
+    ChaptersModule
 ];
 
 // Determine build mode
@@ -2083,6 +2085,8 @@ const fluidPlayerClass = function () {
 
         self.createTimePositionPreview();
 
+        self.initChapters();
+
         self.posterImage();
 
         self.initPlayButton();
@@ -3327,7 +3331,8 @@ const fluidPlayerClass = function () {
             timeupdate: () => self.domRef.player.addEventListener('timeupdate', (event) => {
                 functionCall(event, { currentTime: self.domRef.player.currentTime });
             }),
-            miniPlayerToggle: () => self.domRef.player.addEventListener('miniPlayerToggle', functionCall)
+            miniPlayerToggle: () => self.domRef.player.addEventListener('miniPlayerToggle', functionCall),
+            chapterChange: () => self.domRef.player.addEventListener('chapterChange', functionCall)
         };
 
         if (!eventHandlers[eventCall]) {
@@ -3509,6 +3514,14 @@ const fluidPlayerInterface = function (instance) {
     this.hlsInstance = () => {
         return !!instance.hlsPlayer ? instance.hlsPlayer : null;
     }
+
+    this.getChapters = () => {
+        return instance.getChapters()
+    };
+
+    this.getCurrentChapter = () => {
+        return instance.getCurrentChapter()
+    };
 
     this.on = (event, callback) => {
         return instance.on(event, callback)
