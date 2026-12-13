@@ -1,0 +1,809 @@
+import { test, expect, Page, Request, ConsoleMessage } from '@playwright/test';
+import { setVideoCurrentTime, getVideoCurrentTime, waitForVideoToPlay } from './functions/video';
+
+/**
+ * Chapters on the progress bar (layoutControls.chapters), from a WebVTT file or a list.
+ * Page: test/html/e2e/chapters_e2e.tpl.html, 75 s video, chapters Intro 0-20, Part one 20-40, Part two 40-60,
+ * Credits 60-75. Each data variant is picked with ?case=.
+ */
+
+const DURATION = 75;
+const FIXTURE_CHAPTERS = [
+    { index: 0, title: 'Intro', startTime: 0, endTime: 20 },
+    { index: 1, title: 'Part one', startTime: 20, endTime: 40 },
+    { index: 2, title: 'Part two', startTime: 40, endTime: 60 },
+    { index: 3, title: 'Credits', startTime: 60, endTime: 75 },
+];
+const CHAPTERS_VTT = 'WEBVTT\n\n00:00.000 --> 00:20.000\nIntro\n\n00:20.000 --> 00:40.000\nPart one\n\n' +
+    '00:40.000 --> 01:00.000\nPart two\n\n01:00.000 --> 01:15.000\nCredits\n';
+
+const WRAPPER = '#fluid_video_wrapper_fluid-player-e2e-case';
+const BAR = '.fluid_controls_progress_container';
+
+type Opened = { errors: Error[]; chapterRequests: Request[]; vttRequests: Request[]; consoleLines: string[] };
+
+async function openCase(page: Page, caseName: string, waitForChapters = true): Promise<Opened> {
+    const opened: Opened = { errors: [], chapterRequests: [], vttRequests: [], consoleLines: [] };
+    page.on('pageerror', error => opened.errors.push(error));
+    page.on('console', (message: ConsoleMessage) => opened.consoleLines.push(message.text()));
+    page.on('request', (request) => {
+        const url = request.url();
+        if (/\.vtt(\?|$)/.test(url)) {
+            opened.vttRequests.push(request);
+        }
+        if (/chapters[^/]*\.vtt(\?|$)/.test(url)) {
+            opened.chapterRequests.push(request);
+        }
+    });
+
+    await page.goto(`/chapters_e2e.html?case=${caseName}`);
+    await waitForDuration(page);
+
+    if (waitForChapters) {
+        await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].instance.getChapters().length > 0);
+    }
+
+    return opened;
+}
+
+async function waitForDuration(page: Page) {
+    await page.waitForFunction(() => {
+        const video = document.querySelector('video') as HTMLVideoElement;
+        return video && video.readyState >= 1 && video.duration > 0;
+    });
+}
+
+const getChapters = (page: Page) => page.evaluate(() => (window as any).fluidPlayerDebug[0].instance.getChapters());
+const getCurrentChapter = (page: Page) =>
+    page.evaluate(() => (window as any).fluidPlayerDebug[0].instance.getCurrentChapter());
+const chapterEvents = (page: Page) => page.evaluate(() => (window as any).chapterEvents);
+const eventTitles = async (page: Page) =>
+    (await chapterEvents(page)).map((event: any) => event.chapter ? event.chapter.title : null);
+const isPlayingAd = (page: Page) =>
+    page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd);
+
+async function barBox(page: Page) {
+    return (await page.locator(BAR).boundingBox())!;
+}
+
+// Centres of the gap elements, as times of the 75 s video
+async function gapTimes(page: Page): Promise<number[]> {
+    const box = await barBox(page);
+    const gaps = page.locator(`${BAR} .fluid_chapters .fluid_chapter_gap`);
+    const times: number[] = [];
+    for (let i = 0; i < await gaps.count(); i++) {
+        const gap = (await gaps.nth(i).boundingBox())!;
+        times.push((gap.x + gap.width / 2 - box.x) / box.width * DURATION);
+    }
+    return times;
+}
+
+// Every gap centre within 1 px of the expected time
+async function expectGapsAt(page: Page, expectedTimes: number[]) {
+    const box = await barBox(page);
+    const gaps = page.locator(`${BAR} .fluid_chapters .fluid_chapter_gap`);
+    await expect(gaps).toHaveCount(expectedTimes.length);
+    for (let i = 0; i < expectedTimes.length; i++) {
+        const gap = (await gaps.nth(i).boundingBox())!;
+        expect(Math.abs(gap.x + gap.width / 2 - (box.x + box.width * expectedTimes[i] / DURATION)))
+            .toBeLessThanOrEqual(1);
+    }
+}
+
+// Hover the progress bar at a time of the 75 s video. The initial play overlay intercepts hovers: move by coordinates
+async function hoverAt(page: Page, second: number) {
+    const videoBox = (await page.locator('#fluid-player-e2e-case').boundingBox())!;
+    await page.mouse.move(videoBox.x + videoBox.width / 2, videoBox.y + videoBox.height / 2);
+    const box = await barBox(page);
+    await page.mouse.move(box.x + box.width * second / DURATION, box.y + box.height / 2);
+    return box;
+}
+
+async function clickBarAt(page: Page, second: number) {
+    const box = await barBox(page);
+    await page.mouse.click(box.x + box.width * second / DURATION, box.y + box.height / 2);
+}
+
+async function startPlayback(page: Page) {
+    await page.locator(WRAPPER).click();
+    await waitForVideoToPlay(page.locator('video'));
+}
+
+async function seekPaused(page: Page, second: number) {
+    await setVideoCurrentTime(page.locator('video'), second);
+    await page.waitForFunction((t) => {
+        const video = document.querySelector('video') as HTMLVideoElement;
+        return !video.seeking && Math.abs(video.currentTime - t) < 0.01;
+    }, second);
+}
+
+async function setPlaybackRate(page: Page, rate: number) {
+    await page.evaluate((r) => { (document.querySelector('video') as HTMLVideoElement).playbackRate = r; }, rate);
+}
+
+const title = (page: Page) => page.locator(`${BAR} .fluid_chapter_title`);
+
+test.describe('chapters on the progress bar', () => {
+
+    test.beforeEach(async ({ page }) => {
+        console.log(`Running ${test.info().title}`);
+        await page.setViewportSize({ width: 1280, height: 800 });
+    });
+
+    test('the option merges without errors, and keeps the other layout options', async ({ page }) => {
+        const file = await openCase(page, 'file');
+        expect(file.errors).toEqual([]);
+        expect(await page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.displayOptions.layoutControls.chapters))
+            .toEqual({ file: '/static/e2e/chapters.vtt' });
+
+        const color = await openCase(page, 'color');
+        expect(color.errors).toEqual([]);
+        const layout = await page.evaluate(() => {
+            const controls = (window as any).fluidPlayerDebug[0].internals.displayOptions.layoutControls;
+            return { chapters: controls.chapters, primaryColor: controls.primaryColor };
+        });
+        expect(layout).toEqual({ chapters: { file: '/static/e2e/chapters.vtt' }, primaryColor: '#e91e63' });
+
+        const list = await openCase(page, 'list');
+        expect(list.errors).toEqual([]);
+        const listState = await page.evaluate(() => ({
+            option: (window as any).fluidPlayerDebug[0].internals.displayOptions.layoutControls.chapters,
+            pageList: (window as any).cases.list.chapters.list,
+        }));
+        // The publisher's list is used as given and never changed by the player
+        expect(listState.option.list).toEqual(listState.pageList);
+        expect(listState.pageList).toEqual(FIXTURE_CHAPTERS.map(({ index, ...rest }) => rest));
+
+        await openCase(page, 'none', false);
+        expect(await page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.displayOptions.layoutControls.chapters))
+            .toBeNull();
+    });
+
+    test('draws a gap at each chapter start from a WebVTT file, requested once without credentials', async ({ page }) => {
+        const { chapterRequests, errors } = await openCase(page, 'file');
+
+        await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+        await expectGapsAt(page, [20, 40, 60]);
+
+        // None at 0 or at the end
+        for (const time of await gapTimes(page)) {
+            expect(time).toBeGreaterThan(1);
+            expect(time).toBeLessThan(DURATION - 1);
+        }
+
+        expect(chapterRequests).toHaveLength(1);
+        expect(chapterRequests[0].url()).toMatch(/\/static\/e2e\/chapters\.vtt$/);
+        expect((await chapterRequests[0].allHeaders())['cookie']).toBeUndefined();
+        expect(errors).toEqual([]);
+    });
+
+    test('the gaps follow resizes', async ({ page }) => {
+        const { chapterRequests } = await openCase(page, 'file');
+        await expectGapsAt(page, [20, 40, 60]);
+
+        await page.setViewportSize({ width: 400, height: 700 });
+        await expectGapsAt(page, [20, 40, 60]);
+
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expectGapsAt(page, [20, 40, 60]);
+
+        // Resizing doesn't request the file again
+        expect(chapterRequests).toHaveLength(1);
+    });
+
+    test('the track, played and buffered bars are masked, the knob is not', async ({ page }) => {
+        await openCase(page, 'color');
+
+        const styles = await page.evaluate(() => {
+            const maskOf = (style: CSSStyleDeclaration) =>
+                (style.maskImage && style.maskImage !== 'none') ? style.maskImage : ((style as any).webkitMaskImage || 'none');
+            const bar = document.querySelector('.fluid_controls_progress_container') as HTMLElement;
+            const track = bar.querySelector('.fluid_controls_progress')!;
+            const played = bar.querySelector('.fluid_controls_currentprogress')!;
+            const knob = bar.querySelector('.fluid_controls_currentpos')!;
+            const buffered = bar.querySelector('.fluid_controls_buffered')!;
+            return {
+                trackMask: maskOf(getComputedStyle(track, '::before')),
+                playedMask: maskOf(getComputedStyle(played, '::before')),
+                playedBeforeColor: getComputedStyle(played, '::before').backgroundColor,
+                bufferedMask: maskOf(getComputedStyle(buffered)),
+                playedElementMask: maskOf(getComputedStyle(played)),
+                knobMask: maskOf(getComputedStyle(knob)),
+                playedVariable: bar.style.getPropertyValue('--fluid-chapters-played'),
+                gapColours: Array.from(bar.querySelectorAll('.fluid_chapter_gap'))
+                    .map(gap => getComputedStyle(gap).backgroundColor),
+            };
+        });
+
+        // 3 transparent gaps; engines may serialise each two-position stop as two stops
+        const transparentStops = /transparent|rgba\(0, 0, 0, 0\)/g;
+        for (const mask of [styles.trackMask, styles.playedMask, styles.bufferedMask]) {
+            expect(mask).toContain('linear-gradient');
+            expect([3, 6]).toContain(mask.match(transparentStops)!.length);
+        }
+
+        // The knob is a child of the played bar: neither of them carries a mask, only the ::before does
+        expect(styles.playedElementMask).toBe('none');
+        expect(styles.knobMask).toBe('none');
+
+        // primaryColor '#e91e63' is kept on the played bar
+        expect(styles.playedVariable).toBe('rgb(233, 30, 99)');
+        expect(styles.playedBeforeColor).toBe('rgb(233, 30, 99)');
+
+        // Never the ad marker yellow
+        expect(styles.gapColours).toHaveLength(3);
+        for (const colour of styles.gapColours) {
+            expect(colour).not.toBe('rgb(255, 204, 0)');
+        }
+    });
+
+    test('clicking the bar seeks as before, also exactly on a gap', async ({ page }) => {
+        await openCase(page, 'file');
+        const video = page.locator('video');
+
+        await clickBarAt(page, DURATION / 2);
+        await expect.poll(() => getVideoCurrentTime(video)).toBeGreaterThan(37);
+        expect(Math.abs(await getVideoCurrentTime(video) - 37.5)).toBeLessThanOrEqual(0.5);
+
+        const firstGap = (await page.locator('.fluid_chapter_gap').first().boundingBox())!;
+        const box = await barBox(page);
+        await page.mouse.click(firstGap.x + firstGap.width / 2, box.y + box.height / 2);
+        await expect.poll(async () => Math.abs(await getVideoCurrentTime(video) - 20)).toBeLessThanOrEqual(0.5);
+    });
+
+    test('gaps are transparent fluid_ elements a publisher can restyle, with no new colour option', async ({ page }) => {
+        await openCase(page, 'file');
+
+        const holder = page.locator(`${BAR} > .fluid_chapters`);
+        await expect(holder).toHaveCount(1);
+        await expect(holder.locator('.fluid_chapter_gap')).toHaveCount(3);
+
+        const info = await page.evaluate(() => {
+            const bar = document.querySelector('.fluid_controls_progress_container') as HTMLElement;
+            const gaps = Array.from(bar.querySelectorAll('.fluid_chapter_gap')) as HTMLElement[];
+            const classes = new Set<string>(Array.from(bar.classList));
+            bar.querySelectorAll('*').forEach(element => element.classList.forEach(name => classes.add(name)));
+            const layout = (window as any).fluidPlayerDebug[0].internals.displayOptions.layoutControls;
+            return {
+                pointerEvents: gaps.map(gap => getComputedStyle(gap).pointerEvents),
+                colours: gaps.map(gap => getComputedStyle(gap).backgroundColor),
+                tabIndexes: gaps.map(gap => gap.tabIndex),
+                holderPointerEvents: getComputedStyle(bar.querySelector('.fluid_chapters')!).pointerEvents,
+                classes: Array.from(classes),
+                colourOptions: Object.keys(layout).filter(key => /colou?r/i.test(key)).sort(),
+            };
+        });
+
+        expect(info.pointerEvents).toEqual(['none', 'none', 'none']);
+        expect(info.holderPointerEvents).toBe('none');
+        expect(info.colours).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+        expect(info.tabIndexes).toEqual([-1, -1, -1]);
+        for (const name of info.classes) {
+            expect(name).toMatch(/^fluid_/);
+        }
+        expect(info.colourOptions).toEqual(['adProgressColor', 'primaryColor']);
+
+        // A plain publisher rule colours the gaps
+        await page.addStyleTag({ content: '.fluid_chapter_gap { background: red; }' });
+        await expect(page.locator('.fluid_chapter_gap').first()).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+    });
+
+    test('a list draws the same gaps and requests no file', async ({ page }) => {
+        const { vttRequests } = await openCase(page, 'list');
+
+        await expectGapsAt(page, [20, 40, 60]);
+        expect(await getChapters(page)).toEqual(FIXTURE_CHAPTERS);
+        expect(vttRequests).toHaveLength(0);
+    });
+
+    test('a list entry without endTime runs to the next start or to the end', async ({ page }) => {
+        await openCase(page, 'no-end');
+
+        await expectGapsAt(page, [20, 40, 50, 60]);
+        expect(await getChapters(page)).toEqual([
+            { index: 0, title: 'Intro', startTime: 0, endTime: 20 },
+            { index: 1, title: 'Part one', startTime: 20, endTime: 40 },
+            { index: 2, title: 'Part two', startTime: 40, endTime: 50 },
+            { index: 3, title: 'Credits', startTime: 60, endTime: 75 },
+        ]);
+    });
+
+    test('the file wins when both file and list are set, with a debug message', async ({ page }) => {
+        const { chapterRequests, consoleLines } = await openCase(page, 'both');
+
+        expect((await getChapters(page)).map((chapter: any) => chapter.title))
+            .toEqual(['Intro', 'Part one', 'Part two', 'Credits']);
+        expect(chapterRequests).toHaveLength(1);
+        expect(consoleLines.some(line => line.includes('chapters.file is used'))).toBe(true);
+    });
+
+    test('hovering shows the chapter title above the hover time', async ({ page }) => {
+        await openCase(page, 'file');
+        const video = page.locator('video');
+        await expect(title(page)).toBeHidden();
+
+        await hoverAt(page, 22.5);
+        await expect(title(page)).toBeVisible();
+        await expect(title(page)).toHaveText('Part one');
+        await expect(page.locator('.fluid_timeline_preview')).toHaveText(/^0?0:22$/);
+
+        const titleBox = (await title(page).boundingBox())!;
+        const timeBox = (await page.locator('.fluid_timeline_preview').boundingBox())!;
+        expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(timeBox.y + 0.5);
+
+        // Hovering doesn't play or seek
+        expect(await getVideoCurrentTime(video)).toBe(0);
+        expect(await video.evaluate(v => (v as HTMLVideoElement).paused)).toBe(true);
+
+        // Leaving the bar hides it
+        await page.mouse.move(0, 0);
+        await expect(title(page)).toBeHidden();
+    });
+
+    test('with thumbnails, the title sits over the thumbnail bottom edge', async ({ page }) => {
+        await openCase(page, 'thumbs');
+        await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.timelinePreviewData.length > 0);
+
+        const box = await hoverAt(page, 45);
+        const thumbnail = page.locator('.fluid_timeline_preview_container');
+        await expect(thumbnail).toBeVisible();
+        await expect(title(page)).toBeVisible();
+        // Title only, no time added
+        await expect(title(page)).toHaveText('Part two');
+
+        const thumbBox = (await thumbnail.boundingBox())!;
+        const titleBox = (await title(page).boundingBox())!;
+        expect(titleBox.x).toBeGreaterThanOrEqual(thumbBox.x - 0.5);
+        expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(thumbBox.x + thumbBox.width + 0.5);
+        expect(Math.abs((titleBox.y + titleBox.height) - (thumbBox.y + thumbBox.height))).toBeLessThanOrEqual(1.5);
+
+        // The thumbnail itself is where it is without chapters: centred on the pointer, 14px above the bar
+        expect(Math.abs(thumbBox.x + thumbBox.width / 2 - (box.x + box.width * 45 / DURATION))).toBeLessThanOrEqual(2);
+        await expect(thumbnail).toHaveCSS('bottom', '14px');
+    });
+
+    test.describe('data clean-up', () => {
+        const cases: Record<string, { chapters: object[]; gaps: number[] }> = {
+            'out-of-order': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },
+            'invalid': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },
+            'clamp': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },
+            'negative': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },
+            'overlap-a': {
+                chapters: [{ index: 0, title: 'A', startTime: 0, endTime: 30 }, { index: 1, title: 'B', startTime: 30, endTime: 50 }],
+                gaps: [30, 50],
+            },
+            'overlap-b': { chapters: [{ index: 0, title: 'A', startTime: 0, endTime: 40 }], gaps: [40] },
+            'overlap-c': {
+                chapters: [{ index: 0, title: 'A', startTime: 20, endTime: 30 }, { index: 1, title: 'B', startTime: 30, endTime: 50 }],
+                gaps: [20, 30, 50],
+            },
+            'overlap-d': { chapters: [{ index: 0, title: 'A', startTime: 20, endTime: 50 }], gaps: [20, 50] },
+            'starts-at-10': {
+                chapters: [{ index: 0, title: 'Intro', startTime: 10, endTime: 20 }, ...FIXTURE_CHAPTERS.slice(1)],
+                gaps: [10, 20, 40, 60],
+            },
+        };
+
+        for (const [caseName, expected] of Object.entries(cases)) {
+            test(`${caseName}`, async ({ page }) => {
+                const { errors } = await openCase(page, caseName);
+                expect(await getChapters(page)).toEqual(expected.chapters);
+                await expectGapsAt(page, expected.gaps);
+                expect(errors).toEqual([]);
+            });
+        }
+
+        test('nothing before the first chapter: no title, no current chapter', async ({ page }) => {
+            await openCase(page, 'starts-at-10');
+            await seekPaused(page, 5);
+            expect(await getCurrentChapter(page)).toBeNull();
+
+            await hoverAt(page, 5);
+            await expect(page.locator('.fluid_timeline_preview')).toBeVisible();
+            await expect(title(page)).toBeHidden();
+        });
+
+        test('WebVTT format variants give the same chapters', async ({ page }) => {
+            for (const caseName of ['formats-bom-crlf', 'formats-hours', 'formats-multiline']) {
+                await openCase(page, caseName);
+                expect(await getChapters(page), caseName).toEqual(FIXTURE_CHAPTERS);
+            }
+        });
+    });
+
+    test('titles are plain text, never HTML', async ({ page }) => {
+        await openCase(page, 'html');
+
+        await hoverAt(page, 30);
+        await expect(title(page)).toHaveText('<img src=x onerror="window.__xss=1">');
+        expect(await title(page).locator('img').count()).toBe(0);
+        expect(await page.locator(`${WRAPPER} img`).count()).toBe(0);
+        await page.waitForTimeout(300);
+        expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
+
+        // WebVTT tags are removed and entities decoded
+        await openCase(page, 'html-file');
+        expect((await getChapters(page)).map((chapter: any) => chapter.title))
+            .toEqual(['Intro', 'Part one', 'Part & two', 'Credits']);
+        await hoverAt(page, 30);
+        await expect(title(page)).toHaveText('Part one');
+        expect(await title(page).locator('b').count()).toBe(0);
+    });
+
+    // Guard: passes on master too. Without the option, nothing changes on the bar and nothing is requested
+    test('without the option the progress bar is unchanged and no file is requested', async ({ page }) => {
+        const { vttRequests } = await openCase(page, 'none', false);
+        await page.waitForTimeout(500);
+
+        await expect(page.locator('.fluid_chapters')).toHaveCount(0);
+        await expect(page.locator('.fluid_chapter_title')).toHaveCount(0);
+        await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+        expect(await page.locator(BAR).evaluate(bar => (bar as HTMLElement).getAttribute('style'))).toBeNull();
+        expect(await page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.displayOptions.layoutControls.chapters))
+            .toBeFalsy();
+        expect(vttRequests).toHaveLength(0);
+    });
+
+    test.describe('errors: no chapters, playback unaffected', () => {
+        const expectNoChapters = async (page: Page, opened: Opened, debugText: string) => {
+            await expect(page.locator('.fluid_chapter_gap')).toHaveCount(0);
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+            expect(await getChapters(page)).toEqual([]);
+            expect(await getCurrentChapter(page)).toBeNull();
+
+            // The video still plays
+            await startPlayback(page);
+            const start = await getVideoCurrentTime(page.locator('video'));
+            await expect.poll(() => getVideoCurrentTime(page.locator('video'))).toBeGreaterThan(start + 0.5);
+
+            await expect(page.locator('.fluid_chapter_gap')).toHaveCount(0);
+            expect(await chapterEvents(page)).toEqual([]);
+            // WebKit reports a blocked CORS request as a page error, even for a bare XHR: not an uncaught error
+            expect(opened.errors.filter(error => !/due to access control checks/.test(error.message))).toEqual([]);
+            expect(opened.consoleLines.some(line => line.includes(debugText)), debugText).toBe(true);
+        };
+
+        const settle = (page: Page) => page.waitForFunction(() => {
+            const status = (window as any).fluidPlayerDebug[0].internals.chaptersState.status;
+            return status === 'failed' || status === 'off';
+        });
+
+        const simpleCases: Record<string, string> = {
+            '404': 'could not load the chapters file',
+            'no-header': 'no WEBVTT signature',
+            'no-cues': 'no valid chapters in the file',
+            'empty-list': 'no valid chapters in the list',
+            'all-invalid': 'no valid chapters in the list',
+            'malformed-true': 'layoutControls.chapters ignored',
+            'malformed-list-string': 'layoutControls.chapters ignored',
+            'malformed-empty': 'layoutControls.chapters ignored',
+            'malformed-file-empty': 'layoutControls.chapters ignored',
+        };
+
+        for (const [caseName, debugText] of Object.entries(simpleCases)) {
+            test(caseName, async ({ page }) => {
+                const opened = await openCase(page, caseName, false);
+                await settle(page);
+                await expectNoChapters(page, opened, debugText);
+            });
+        }
+
+        test('network error', async ({ page }) => {
+            await page.route('**/chapters_routed.vtt', route => route.abort());
+            const opened = await openCase(page, 'routed', false);
+            await settle(page);
+            await expectNoChapters(page, opened, 'could not load the chapters file');
+        });
+
+        test('CORS error', async ({ page }) => {
+            // The file on 127.0.0.1 while the page is on localhost: another origin without Access-Control-Allow-Origin.
+            // (page.route can't be used here: Playwright lets fulfilled responses through CORS.)
+            const opened = await openCase(page, 'cors-blocked', false);
+            await settle(page);
+            await expectNoChapters(page, opened, 'could not load the chapters file');
+        });
+
+        test('no answer within 5 seconds, and a late answer draws nothing', async ({ page }) => {
+            test.slow();
+            await page.route('**/chapters_routed.vtt', async (route) => {
+                await new Promise(resolve => setTimeout(resolve, 6000));
+                await route.fulfill({ status: 200, contentType: 'text/vtt', body: CHAPTERS_VTT }).catch(() => undefined);
+            });
+            const opened = await openCase(page, 'routed', false);
+            const loadStart = Date.now();
+            await settle(page);
+            // Timed out at about 5 s, not earlier
+            expect(Date.now() - loadStart).toBeGreaterThan(3500);
+
+            await page.waitForTimeout(10000 - (Date.now() - loadStart));
+            expect(await page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.chaptersState.status)).toBe('failed');
+            await expectNoChapters(page, opened, 'the chapters file');
+        });
+    });
+
+    test('a file from another origin with CORS loads without credentials', async ({ page, context }) => {
+        // The browser would send this cookie if the request were made with credentials
+        await context.addCookies([{ name: 'session', value: 'secret', domain: 'chapters-cross-origin.test', path: '/' }]);
+        await page.route('http://chapters-cross-origin.test/**', route => route.fulfill({
+            status: 200, contentType: 'text/vtt', body: CHAPTERS_VTT, headers: { 'Access-Control-Allow-Origin': '*' },
+        }));
+
+        const { chapterRequests } = await openCase(page, 'cross-origin');
+        expect(await getChapters(page)).toEqual(FIXTURE_CHAPTERS);
+        expect(chapterRequests).toHaveLength(1);
+        expect((await chapterRequests[0].allHeaders())['cookie']).toBeUndefined();
+    });
+
+    test.describe('linear ads', () => {
+        test('pre-roll: hidden during the ad, shown at the content positions after it', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'preroll');
+            await page.locator(WRAPPER).click();
+            await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd);
+
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapters')).toBeHidden();
+            expect(await getCurrentChapter(page)).toBeNull();
+            // getChapters still describes the content
+            expect(await getChapters(page)).toEqual(FIXTURE_CHAPTERS);
+
+            const box = await barBox(page);
+            await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
+            await page.waitForTimeout(200);
+            await expect(title(page)).toBeHidden();
+            expect(await chapterEvents(page)).toEqual([]);
+
+            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            await waitForVideoToPlay(page.locator('video'));
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapters')).toBeVisible();
+            // At the content's 75 s percentages, not the 3 s ad's
+            await page.mouse.move(0, 0);
+            await expectGapsAt(page, [20, 40, 60]);
+
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+            const events = await chapterEvents(page);
+            expect(events[0].isAd).toBe(false);
+            expect(events[0].mediaSourceType).toBe('source');
+        });
+
+        test('mid-roll inside a chapter: no event during the ad or on resume, the ad still starts at 0:30', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'midroll-30');
+            const video = page.locator('video');
+            await startPlayback(page);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+            await setVideoCurrentTime(video, 25);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part one']);
+
+            await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            // The ad started at 30 s of content time (the player resumes 1 s earlier)
+            const resumeAt = await page.evaluate(() => (document.querySelector('video') as any).mainVideoCurrentTime);
+            expect(resumeAt).toBeGreaterThanOrEqual(28.5);
+            expect(resumeAt).toBeLessThan(30);
+
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+            expect(await getCurrentChapter(page)).toBeNull();
+
+            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            await waitForVideoToPlay(video);
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            await expectGapsAt(page, [20, 40, 60]);
+            expect((await getCurrentChapter(page)).title).toBe('Part one');
+
+            // Resuming in "Part one" fires nothing; the next event is "Part two" at 0:40
+            await page.waitForTimeout(500);
+            expect(await eventTitles(page)).toEqual(['Intro', 'Part one']);
+            await setPlaybackRate(page, 4);
+            await expect.poll(() => eventTitles(page), { timeout: 15000 }).toEqual(['Intro', 'Part one', 'Part two']);
+
+            const events = await chapterEvents(page);
+            expect(events.every((event: any) => !event.isAd && event.mediaSourceType === 'source')).toBe(true);
+            expect(events[2].time).toBeGreaterThanOrEqual(40);
+        });
+
+        test('post-roll: hidden during the ad, shown again on the ended video', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'postroll');
+            const video = page.locator('video');
+            await startPlayback(page);
+            await setVideoCurrentTime(video, DURATION - 4);
+
+            await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapters')).toBeHidden();
+
+            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapters')).toBeVisible();
+            await expectGapsAt(page, [20, 40, 60]);
+            expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
+        });
+    });
+
+    test('a non-linear ad keeps the chapters', async ({ page }) => {
+        await openCase(page, 'nonlinear');
+        await startPlayback(page);
+        await expect(page.locator('.fluid_nonLinear_ad')).toBeVisible({ timeout: 15000 });
+
+        await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+        await expectGapsAt(page, [20, 40, 60]);
+        await hoverAt(page, 50);
+        await expect(title(page)).toHaveText('Part two');
+    });
+
+    test.describe('API', () => {
+        test('getChapters returns a new copy on each call', async ({ page }) => {
+            await openCase(page, 'file');
+
+            const first = await page.evaluate(() => {
+                const result = (window as any).fluidPlayerDebug[0].instance.getChapters();
+                const copy = JSON.parse(JSON.stringify(result));
+                result[0].title = 'Changed';
+                result[1].startTime = 99;
+                result.pop();
+                return copy;
+            });
+            expect(first).toEqual(FIXTURE_CHAPTERS);
+            expect(await getChapters(page)).toEqual(FIXTURE_CHAPTERS);
+            expect(await page.evaluate(() => {
+                const instance = (window as any).fluidPlayerDebug[0].instance;
+                return instance.getChapters() !== instance.getChapters();
+            })).toBe(true);
+        });
+
+        test('empty before ready, without the option, after an error and in VR', async ({ page }) => {
+            await openCase(page, 'file');
+            expect(await page.evaluate(() => (window as any).initialGetters)).toEqual({ chapters: [], current: null });
+
+            for (const caseName of ['none', '404', 'vr']) {
+                const opened = await openCase(page, caseName, false);
+                await page.waitForTimeout(1000);
+                expect(await getChapters(page), caseName).toEqual([]);
+                expect(await getCurrentChapter(page), caseName).toBeNull();
+                await expect(page.locator('.fluid_chapters'), caseName).toHaveCount(0);
+                expect(opened.errors, caseName).toEqual([]);
+            }
+        });
+
+        test('getCurrentChapter follows the content time', async ({ page }) => {
+            await openCase(page, 'file');
+
+            const titlesAt = [[5, 'Intro'], [25, 'Part one'], [45, 'Part two'], [65, 'Credits']] as const;
+            for (const [second, expected] of titlesAt) {
+                await seekPaused(page, second);
+                expect((await getCurrentChapter(page))?.title, `${second}s`).toBe(expected);
+            }
+
+            // By playback
+            await seekPaused(page, 18);
+            await startPlayback(page);
+            await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement).currentTime > 20.5,
+                undefined, { timeout: 10000 });
+            expect((await getCurrentChapter(page))?.title).toBe('Part one');
+
+            // In an untitled stretch
+            await openCase(page, 'no-end');
+            await seekPaused(page, 55);
+            expect(await getCurrentChapter(page)).toBeNull();
+        });
+
+        test('chapterChange by playback: nothing while paused at the start, then once per chapter', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'file');
+            await page.waitForTimeout(3000);
+            expect(await chapterEvents(page)).toEqual([]);
+
+            await startPlayback(page);
+            await setPlaybackRate(page, 4);
+            await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement).ended,
+                undefined, { timeout: 40000 });
+            await page.waitForTimeout(300);
+
+            const events = await chapterEvents(page);
+            expect(events.map((event: any) => event.chapter)).toEqual(FIXTURE_CHAPTERS);
+            for (const event of events) {
+                expect(event.isCustomEvent).toBe(true);
+                expect(event.mediaSourceType).toBe('source');
+                expect(event.time).toBeGreaterThanOrEqual(event.chapter.startTime);
+            }
+        });
+
+        test('chapterChange fires for the current chapter as soon as a late file arrives', async ({ page }) => {
+            await page.route('**/chapters_routed.vtt', async (route) => {
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                await route.fulfill({ status: 200, contentType: 'text/vtt', body: CHAPTERS_VTT });
+            });
+            await openCase(page, 'routed', false);
+            await startPlayback(page);
+            expect(await chapterEvents(page)).toEqual([]);
+
+            await expect.poll(() => eventTitles(page), { timeout: 10000 }).toEqual(['Intro']);
+            // Fired once the file arrived, about 3 s into playback
+            expect((await chapterEvents(page))[0].time).toBeGreaterThan(1.5);
+        });
+
+        test('chapterChange fires once when seeking before ever playing', async ({ page }) => {
+            await openCase(page, 'file');
+            await seekPaused(page, 25);
+            await expect.poll(() => eventTitles(page)).toEqual(['Part one']);
+            await page.waitForTimeout(500);
+            expect(await eventTitles(page)).toEqual(['Part one']);
+        });
+
+        test('chapterChange by seek: one event per change, none within a chapter', async ({ page }) => {
+            await openCase(page, 'file');
+            const video = page.locator('video');
+
+            for (const paused of [false, true]) {
+                await page.goto('/chapters_e2e.html?case=file');
+                await waitForDuration(page);
+                await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].instance.getChapters().length > 0);
+
+                await page.locator('.fluid_button_play').click();
+                await waitForVideoToPlay(video);
+                if (paused) {
+                    await page.locator('.fluid_button_pause').click();
+                }
+                await setVideoCurrentTime(video, 15);
+                await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+
+                // Click at 0:50
+                await clickBarAt(page, 50);
+                await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part two']);
+
+                // Right arrow from 0:15 to 0:25
+                await setVideoCurrentTime(video, 15);
+                await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part two', 'Intro']);
+                await page.keyboard.press('ArrowRight');
+                await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part two', 'Intro', 'Part one']);
+
+                // "8" jumps to 80 % (1:00)
+                await page.keyboard.press('8');
+                await expect.poll(() => eventTitles(page))
+                    .toEqual(['Intro', 'Part two', 'Intro', 'Part one', 'Credits']);
+
+                // Within one chapter: nothing
+                await setVideoCurrentTime(video, 22);
+                await expect.poll(() => eventTitles(page))
+                    .toEqual(['Intro', 'Part two', 'Intro', 'Part one', 'Credits', 'Part one']);
+                await setVideoCurrentTime(video, 30);
+                await page.waitForTimeout(700);
+                expect(await eventTitles(page), paused ? 'paused' : 'playing')
+                    .toEqual(['Intro', 'Part two', 'Intro', 'Part one', 'Credits', 'Part one']);
+            }
+        });
+
+        test('no events on hover, and one per change across an untitled stretch', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'no-end');
+            await seekPaused(page, 5);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+
+            for (const second of [5, 25, 45, 55, 65, 30, 10]) {
+                await hoverAt(page, second);
+            }
+            await page.waitForTimeout(300);
+            expect(await eventTitles(page)).toEqual(['Intro']);
+            await page.mouse.move(0, 0);
+
+            await seekPaused(page, 48);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part two']);
+            await startPlayback(page);
+            await setPlaybackRate(page, 2);
+            await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement).currentTime > 61,
+                undefined, { timeout: 20000 });
+            await page.waitForTimeout(300);
+
+            expect(await eventTitles(page)).toEqual(['Intro', 'Part two', null, 'Credits']);
+            const events = await chapterEvents(page);
+            expect(events[2].time).toBeGreaterThanOrEqual(50);
+            expect(events[3].time).toBeGreaterThanOrEqual(60);
+        });
+    });
+});
