@@ -836,6 +836,77 @@ test.describe('chapters on the progress bar', () => {
             expect(await eventTitles(page)).toEqual(['Intro', 'Part one']);
         });
 
+        test('a chapters file arriving while the content reloads after a pre-roll waits for the content', async ({ page }) => {
+            test.slow();
+            // The file is held until the (3 s) pre-roll ends, inside its 5 s load timeout; the content reload after
+            // the ad is held for 2 s, so the file lands while the bar and time still show the ad's
+            let releaseFile: () => void = () => undefined;
+            const fileHeld = new Promise<void>(resolve => { releaseFile = resolve; });
+            await page.route('**/static/e2e/chapters.vtt', async (route) => {
+                await fileHeld;
+                await route.continue().catch(() => undefined);
+            });
+            let holdContent = false;
+            await page.route('**/static/e2e/chapters_75s.webm*', async (route) => {
+                if (holdContent) {
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                }
+                await route.continue().catch(() => undefined);
+            });
+
+            await openCase(page, 'preroll', false);
+            await page.locator(WRAPPER).click();
+            await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.vastOptions,
+                undefined, { timeout: 10000 });
+            holdContent = true;
+
+            // Record the bar every 16 ms once the ad is over (a timer: animation frames can stop while the media
+            // has nothing to show)
+            await page.evaluate(() => {
+                const w = window as any;
+                const bar = document.querySelector('.fluid_controls_progress_container') as HTMLElement;
+                const media = document.querySelector('video') as HTMLVideoElement;
+                w.afterAdSamples = [];
+                const timer = setInterval(() => {
+                    if (!w.fluidPlayerDebug[0].internals.isCurrentlyPlayingAd) {
+                        const holder = bar.querySelector('.fluid_chapters') as HTMLElement | null;
+                        w.afterAdSamples.push({
+                            chaptersDrawn: !!holder,
+                            chaptersOn: bar.classList.contains('fluid_chapters_on'),
+                            holderVisible: !!holder && getComputedStyle(holder).display !== 'none',
+                            contentReady: media.readyState >= 2 && !media.seeking,
+                        });
+                    }
+                    if (w.afterAdSamples.length >= 2000) {
+                        clearInterval(timer);
+                    }
+                }, 16);
+            });
+
+            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            releaseFile();
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/, { timeout: 15000 });
+            // Read the samples once the content plays, so they cover the whole reload window
+            await waitForVideoToPlay(page.locator('video'));
+            await page.waitForFunction(() => {
+                const media = document.querySelector('video') as HTMLVideoElement;
+                return media.readyState >= 2 && !media.seeking;
+            });
+
+            const samples = await page.evaluate(() => (window as any).afterAdSamples);
+            const drawnWhileNotReady = samples.filter((sample: any) => sample.chaptersDrawn && !sample.contentReady);
+            // The file really arrived while the content wasn't ready yet
+            expect(drawnWhileNotReady.length).toBeGreaterThan(5);
+            // No chapter gap during that window
+            expect(drawnWhileNotReady.filter((sample: any) => sample.chaptersOn || sample.holderVisible)).toEqual([]);
+
+            // Back once ready, from the first chapter
+            await page.mouse.move(0, 0);
+            await expectGapsAt(page, [20, 40, 60]);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+        });
+
         test('post-roll: hidden during the ad, shown again on the ended video', async ({ page }) => {
             test.slow();
             await openCase(page, 'postroll');

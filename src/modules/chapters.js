@@ -399,6 +399,10 @@ export default function (playerInstance) {
         if (playerInstance.isCurrentlyPlayingAd) {
             // Built during a linear ad: stays hidden until the content resumes
             playerInstance.hideChapters();
+        } else if (state.showWhenContentReady) {
+            // Built just after an ad break while the content is still reloading: hidden until it's ready
+            playerInstance.hideChapters();
+            playerInstance.showChaptersWhenContentReady();
         } else {
             playerInstance.showChapters();
         }
@@ -478,9 +482,15 @@ export default function (playerInstance) {
     /**
      * Shows the chapters when the content is back after an ad break (switchToMainVideo). The content source is
      * reloaded there and resumes with a seek; until that's done the bar and time still show the ad's, so the chapters
-     * wait for the first content timeupdate, seeked or canplay with data at the resume time.
+     * wait for the first content timeupdate, seeked or canplay with data at the resume time. If the chapters are
+     * still loading, draw() goes through here when they arrive.
      */
     playerInstance.showChaptersWhenContentReady = () => {
+        if (state.status === 'loading' || state.status === 'waiting') {
+            state.showWhenContentReady = !isContentReady();
+            return;
+        }
+
         if (state.status !== 'hidden' && state.status !== 'shown') {
             return;
         }
