@@ -23,7 +23,7 @@
     <a href="?case=overlap-a">overlap-a</a> | <a href="?case=overlap-b">overlap-b</a> |
     <a href="?case=overlap-c">overlap-c</a> | <a href="?case=overlap-d">overlap-d</a> |
     <a href="?case=starts-at-10">starts-at-10</a> | <a href="?case=html">html</a> |
-    <a href="?case=html-file">html-file</a> | <a href="?case=thumbs">thumbs</a>
+    <a href="?case=html-file">html-file</a> | <a href="?case=long-title">long-title</a> | <a href="?case=thumbs">thumbs</a>
 </p>
 <p>
     Formats: <a href="?case=formats-bom-crlf">formats-bom-crlf</a> |
@@ -145,6 +145,14 @@
             }
         },
         'html-file': { chapters: { file: '/static/e2e/chapters_html.vtt' } },
+        'long-title': {
+            chapters: {
+                list: [
+                    CHAPTERS[0], CHAPTERS[1], CHAPTERS[2],
+                    { startTime: 60, endTime: 75, title: 'Credits and thanks to everyone who helped' }
+                ]
+            }
+        },
         'thumbs': {
             chapters: { file: FILE },
             timelinePreview: { file: '/static/thumbnails.vtt', type: 'VTT' }

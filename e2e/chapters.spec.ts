@@ -359,12 +359,55 @@ test.describe('chapters on the progress bar', () => {
             expect(titleBox.x + titleBox.width, `${second}s`).toBeLessThanOrEqual(box.x + box.width + 0.5);
         }
 
-        // At the very end the hover time runs past the bar (as on master); the title stops at the bar's right end
+        // At both very ends, on a narrower (920 px) player too: same left edge, and neither runs past the bar.
+        // A fresh page per width: shrinking the window under the pointer fades the control bar out
+        for (const width of [1280, 1022]) {
+            await page.setViewportSize({ width, height: 800 });
+            await openCase(page, 'file');
+            for (const second of [0.1, 74.7]) {
+                const box = await hoverAt(page, second);
+                await expect(title(page)).toBeVisible();
+                const titleBox = (await title(page).boundingBox())!;
+                const timeBox = (await timeTooltip.boundingBox())!;
+                const where = `${width}px, ${second}s`;
+                expect(Math.abs(titleBox.x - timeBox.x), where).toBeLessThanOrEqual(1);
+                for (const element of [titleBox, timeBox]) {
+                    expect(element.x, where).toBeGreaterThanOrEqual(box.x - 0.5);
+                    expect(element.x + element.width, where).toBeLessThanOrEqual(box.x + box.width + 0.5);
+                }
+            }
+        }
+
+        // A title wider than the hover time: both move left together at the right end
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await openCase(page, 'long-title');
         const box = await hoverAt(page, 74.7);
         const titleBox = (await title(page).boundingBox())!;
         const timeBox = (await timeTooltip.boundingBox())!;
+        expect(titleBox.width).toBeGreaterThan(timeBox.width);
+        expect(Math.abs(titleBox.x - timeBox.x)).toBeLessThanOrEqual(1);
         expect(Math.abs(titleBox.x + titleBox.width - (box.x + box.width))).toBeLessThanOrEqual(1);
-        expect(titleBox.x).toBeLessThanOrEqual(timeBox.x + 0.5);
+    });
+
+    test('without chapters, the hover time stays inside the bar at both ends', async ({ page }) => {
+        const timeTooltip = page.locator('.fluid_timeline_preview');
+
+        for (const width of [1280, 1022]) {
+            await page.setViewportSize({ width, height: 800 });
+            await openCase(page, 'none', false);
+            for (const second of [0.1, 37.5, 74.7]) {
+                const box = await hoverAt(page, second);
+                await expect(timeTooltip).toBeVisible();
+                const timeBox = (await timeTooltip.boundingBox())!;
+                const where = `${width}px, ${second}s`;
+                expect(timeBox.x, where).toBeGreaterThanOrEqual(box.x - 0.5);
+                expect(timeBox.x + timeBox.width, where).toBeLessThanOrEqual(box.x + box.width + 0.5);
+                if (second === 37.5) {
+                    // Away from the ends it still starts at the pointer, as before
+                    expect(Math.abs(timeBox.x - (box.x + box.width * second / DURATION)), where).toBeLessThanOrEqual(1);
+                }
+            }
+        }
     });
 
     test('with thumbnails, the title sits over the thumbnail bottom edge', async ({ page }) => {

@@ -1936,7 +1936,9 @@ const fluidPlayerClass = function () {
                 hoverTimeItem.innerText = self.formatTime(hoverSecondQ);
 
                 hoverTimeItem.style.display = 'block';
-                hoverTimeItem.style.left = (hoverSecondQ / self.domRef.player.duration * 100) + "%";
+                // Starts at the pointer, kept inside the progress bar at both ends
+                const maxLeft = Math.max(0, totalWidth - hoverTimeItem.offsetWidth);
+                hoverTimeItem.style.left = Math.max(0, Math.min(hoverQ, maxLeft)) + 'px';
             }, false);
 
         // Hide timeline preview on mouseout

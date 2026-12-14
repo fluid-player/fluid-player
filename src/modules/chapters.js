@@ -627,8 +627,12 @@ export default function (playerInstance) {
         const keepInsideBar = left => Math.max(0, Math.min(left, totalWidth - titleWidth));
 
         if (timeTooltip && timeTooltip.style.display !== 'none' && timeTooltip.offsetHeight) {
-            // Just above the hover time, on the same left edge, so both read as one tooltip
-            title.style.left = keepInsideBar(timeTooltip.offsetLeft) + 'px';
+            // Just above the hover time, on the same left edge, so both read as one tooltip. The hover time is
+            // already kept inside the bar; a wider title moves both left so neither runs past the bar's end
+            const widest = Math.max(titleWidth, timeTooltip.offsetWidth);
+            const left = Math.max(0, Math.min(timeTooltip.offsetLeft, totalWidth - widest));
+            title.style.left = left + 'px';
+            timeTooltip.style.left = left + 'px';
             title.style.top = (timeTooltip.offsetTop - title.offsetHeight - 2) + 'px';
         } else {
             // No hover time (touch): centred on the finger
