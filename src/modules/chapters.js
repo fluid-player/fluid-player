@@ -155,6 +155,7 @@ export default function (playerInstance) {
         lastFiredIndex: null,
         contentStarted: false,
         lastTouchTime: 0,
+        showWhenContentReady: false,
         elements: null,
         listeners: []
     };
@@ -467,11 +468,46 @@ export default function (playerInstance) {
         evaluateCurrentChapter();
     };
 
+    const isContentReady = () => {
+        const player = playerInstance.domRef.player;
+
+        // HAVE_CURRENT_DATA: a frame of the content at the resume time is there, so the bar and time are the content's
+        return !playerInstance.isCurrentlyPlayingAd && player.readyState >= 2 && !player.seeking;
+    };
+
+    /**
+     * Shows the chapters when the content is back after an ad break (switchToMainVideo). The content source is
+     * reloaded there and resumes with a seek; until that's done the bar and time still show the ad's, so the chapters
+     * wait for the first content timeupdate, seeked or canplay with data at the resume time.
+     */
+    playerInstance.showChaptersWhenContentReady = () => {
+        if (state.status !== 'hidden' && state.status !== 'shown') {
+            return;
+        }
+
+        if (isContentReady()) {
+            state.showWhenContentReady = false;
+            playerInstance.showChapters();
+            return;
+        }
+
+        state.showWhenContentReady = true;
+    };
+
+    const onContentMaybeReady = () => {
+        if (state.showWhenContentReady && isContentReady()) {
+            state.showWhenContentReady = false;
+            playerInstance.showChapters();
+        }
+    };
+
     /**
      * Hides the chapters while a linear ad plays, and from the start of a pre-roll break (while its VAST request
      * is pending). switchToMainVideo shows them again, also when the pre-roll fails or returns no ad.
      */
     playerInstance.hideChapters = () => {
+        state.showWhenContentReady = false;
+
         if (state.status === 'shown') {
             state.status = 'hidden';
         }
@@ -655,6 +691,9 @@ export default function (playerInstance) {
         const { progressContainer } = playerInstance.domRef.controls;
 
         listen(player, 'mainVideoDurationSet', draw);
+        listen(player, 'timeupdate', onContentMaybeReady);
+        listen(player, 'seeked', onContentMaybeReady);
+        listen(player, 'canplay', onContentMaybeReady);
         listen(player, 'playing', onContentStart);
         listen(player, 'seeked', onContentStart);
         listen(player, 'timeupdate', evaluateCurrentChapter);

@@ -1431,8 +1431,8 @@ export default function (playerInstance, options) {
             playerInstance.showAdMarkers();
         }
 
-        // After the played bar's colour reset above
-        playerInstance.showChapters();
+        // After the played bar's colour reset above, once the reloaded content is ready
+        playerInstance.showChaptersWhenContentReady();
 
         if (playerInstance.hasTitle()) {
             const title = playerInstance.domRef.wrapper.querySelector('.fp_title');

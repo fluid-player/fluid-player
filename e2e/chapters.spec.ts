@@ -730,6 +730,69 @@ test.describe('chapters on the progress bar', () => {
             expect(events[2].time).toBeGreaterThanOrEqual(40);
         });
 
+        test('after a mid-roll, chapters wait until the reloaded content is ready', async ({ page }) => {
+            test.slow();
+            // Once the ad has started, the content media is held for 2 s when it reloads (as with a remote video)
+            let holdContent = false;
+            await page.route('**/static/e2e/chapters_75s.webm*', async (route) => {
+                if (holdContent) {
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                }
+                await route.continue().catch(() => undefined);
+            });
+
+            await openCase(page, 'midroll-30');
+            const video = page.locator('video');
+            await startPlayback(page);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+            await setVideoCurrentTime(video, 25);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part one']);
+
+            await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            holdContent = true;
+
+            // Record the bar on every frame once the ad is over
+            await page.evaluate(() => {
+                const w = window as any;
+                const bar = document.querySelector('.fluid_controls_progress_container') as HTMLElement;
+                const holder = bar.querySelector('.fluid_chapters') as HTMLElement;
+                const media = document.querySelector('video') as HTMLVideoElement;
+                w.afterAdSamples = [];
+                const sample = () => {
+                    if (!w.fluidPlayerDebug[0].internals.isCurrentlyPlayingAd) {
+                        w.afterAdSamples.push({
+                            chaptersOn: bar.classList.contains('fluid_chapters_on'),
+                            holderVisible: getComputedStyle(holder).display !== 'none',
+                            contentReady: media.readyState >= 2 && !media.seeking,
+                        });
+                    }
+                    if (w.afterAdSamples.length < 2000) {
+                        requestAnimationFrame(sample);
+                    }
+                };
+                requestAnimationFrame(sample);
+            });
+
+            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/, { timeout: 15000 });
+            await waitForVideoToPlay(video);
+
+            const samples = await page.evaluate(() => (window as any).afterAdSamples);
+            const whileNotReady = samples.filter((sample: any) => !sample.contentReady);
+            // The held reload really left a window where the content wasn't ready
+            expect(whileNotReady.length).toBeGreaterThan(5);
+            // No chapter gap during that window
+            expect(whileNotReady.filter((sample: any) => sample.chaptersOn || sample.holderVisible)).toEqual([]);
+
+            // Back once ready, at the content positions; no event on resume in the same chapter
+            await page.mouse.move(0, 0);
+            await expectGapsAt(page, [20, 40, 60]);
+            expect((await getCurrentChapter(page)).title).toBe('Part one');
+            expect(await eventTitles(page)).toEqual(['Intro', 'Part one']);
+        });
+
         test('post-roll: hidden during the ad, shown again on the ended video', async ({ page }) => {
             test.slow();
             await openCase(page, 'postroll');
