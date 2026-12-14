@@ -587,15 +587,16 @@ export default function (playerInstance) {
         title.classList.remove('fluid_chapter_title_on_thumbnail');
         title.style.width = '';
 
-        // Centred on the pointer, kept inside the bar at both ends
         const titleWidth = title.offsetWidth;
-        const left = Math.max(0, Math.min(offsetX - titleWidth / 2, totalWidth - titleWidth));
-        title.style.left = left + 'px';
+        const keepInsideBar = left => Math.max(0, Math.min(left, totalWidth - titleWidth));
 
         if (timeTooltip && timeTooltip.style.display !== 'none' && timeTooltip.offsetHeight) {
-            // Just above the hover time
+            // Just above the hover time, on the same left edge, so both read as one tooltip
+            title.style.left = keepInsideBar(timeTooltip.offsetLeft) + 'px';
             title.style.top = (timeTooltip.offsetTop - title.offsetHeight - 2) + 'px';
         } else {
+            // No hover time (touch): centred on the finger
+            title.style.left = keepInsideBar(offsetX - titleWidth / 2) + 'px';
             title.style.top = (-title.offsetHeight - 8) + 'px';
         }
     };

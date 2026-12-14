@@ -332,6 +332,8 @@ test.describe('chapters on the progress bar', () => {
         const titleBox = (await title(page).boundingBox())!;
         const timeBox = (await page.locator('.fluid_timeline_preview').boundingBox())!;
         expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(timeBox.y + 0.5);
+        // Same left edge as the hover time, so they read as one tooltip
+        expect(Math.abs(titleBox.x - timeBox.x)).toBeLessThanOrEqual(1);
 
         // Hovering doesn't play or seek
         expect(await getVideoCurrentTime(video)).toBe(0);
@@ -340,6 +342,29 @@ test.describe('chapters on the progress bar', () => {
         // Leaving the bar hides it
         await page.mouse.move(0, 0);
         await expect(title(page)).toBeHidden();
+    });
+
+    test('the title shares the hover time left edge, and stays inside the bar at both ends', async ({ page }) => {
+        await openCase(page, 'file');
+        const timeTooltip = page.locator('.fluid_timeline_preview');
+
+        // Left edge, middle and towards the right edge: the same anchor as the hover time
+        for (const second of [0.3, 1, 37.5, 70]) {
+            const box = await hoverAt(page, second);
+            await expect(title(page)).toBeVisible();
+            const titleBox = (await title(page).boundingBox())!;
+            const timeBox = (await timeTooltip.boundingBox())!;
+            expect(Math.abs(titleBox.x - timeBox.x), `${second}s`).toBeLessThanOrEqual(1);
+            expect(titleBox.x, `${second}s`).toBeGreaterThanOrEqual(box.x - 0.5);
+            expect(titleBox.x + titleBox.width, `${second}s`).toBeLessThanOrEqual(box.x + box.width + 0.5);
+        }
+
+        // At the very end the hover time runs past the bar (as on master); the title stops at the bar's right end
+        const box = await hoverAt(page, 74.7);
+        const titleBox = (await title(page).boundingBox())!;
+        const timeBox = (await timeTooltip.boundingBox())!;
+        expect(Math.abs(titleBox.x + titleBox.width - (box.x + box.width))).toBeLessThanOrEqual(1);
+        expect(titleBox.x).toBeLessThanOrEqual(timeBox.x + 0.5);
     });
 
     test('with thumbnails, the title sits over the thumbnail bottom edge', async ({ page }) => {
