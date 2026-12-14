@@ -468,7 +468,8 @@ export default function (playerInstance) {
     };
 
     /**
-     * Hides the chapters while a linear ad plays.
+     * Hides the chapters while a linear ad plays, and from the start of a pre-roll break (while its VAST request
+     * is pending). switchToMainVideo shows them again, also when the pre-roll fails or returns no ad.
      */
     playerInstance.hideChapters = () => {
         if (state.status === 'shown') {

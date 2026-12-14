@@ -1,4 +1,6 @@
 import { test, expect, Page, Request, ConsoleMessage } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
 import { setVideoCurrentTime, getVideoCurrentTime, waitForVideoToPlay } from './functions/video';
 
 /**
@@ -535,6 +537,104 @@ test.describe('chapters on the progress bar', () => {
     });
 
     test.describe('linear ads', () => {
+        const PLAYABLE_VAST = fs.readFileSync(path.join(__dirname, '../test/static/e2e/vast_error_playable.xml'), 'utf8');
+
+        const expectChaptersBackAfterPreRollWithoutAd = async (page: Page) => {
+            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            await waitForVideoToPlay(page.locator('video'));
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapters')).toBeVisible();
+            await page.mouse.move(0, 0);
+            await expectGapsAt(page, [20, 40, 60]);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+            expect((await getCurrentChapter(page)).title).toBe('Intro');
+        };
+
+        test('pre-roll: no gap from the click until the ad renders, while the VAST request is pending', async ({ page }) => {
+            test.slow();
+            let releaseVast: () => void = () => undefined;
+            const vastHeld = new Promise<void>(resolve => { releaseVast = resolve; });
+            await page.route('**/vast_preroll_routed.xml', async (route) => {
+                await vastHeld;
+                await route.fulfill({ status: 200, contentType: 'application/xml', body: PLAYABLE_VAST });
+            });
+            await openCase(page, 'preroll-routed');
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+
+            // Record the bar on every frame from the click until the ad is rendered
+            await page.evaluate(() => {
+                const w = window as any;
+                const bar = document.querySelector('.fluid_controls_progress_container') as HTMLElement;
+                const holder = bar.querySelector('.fluid_chapters') as HTMLElement;
+                w.barSamples = [];
+                w.adRendered = false;
+                const sample = () => {
+                    const internals = w.fluidPlayerDebug[0].internals;
+                    if (internals.vastOptions) {
+                        w.adRendered = true;
+                        return;
+                    }
+                    if (internals.isCurrentlyPlayingAd) {
+                        w.barSamples.push({
+                            chaptersOn: bar.classList.contains('fluid_chapters_on'),
+                            holderVisible: holder.offsetParent !== null && getComputedStyle(holder).display !== 'none',
+                        });
+                    }
+                    requestAnimationFrame(sample);
+                };
+                requestAnimationFrame(sample);
+            });
+
+            await page.locator(WRAPPER).click();
+            await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd);
+            // The VAST request is still held: the ad isn't rendered, the chapters are already hidden
+            await page.waitForTimeout(800);
+            expect(await page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.vastOptions)).toBeNull();
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapters')).toBeHidden();
+
+            releaseVast();
+            await page.waitForFunction(() => (window as any).adRendered, undefined, { timeout: 15000 });
+            const samples = await page.evaluate(() => (window as any).barSamples);
+            expect(samples.length).toBeGreaterThan(5);
+            expect(samples.filter((s: any) => s.chaptersOn || s.holderVisible)).toEqual([]);
+
+            // Back after the ad, at the content positions
+            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+        });
+
+        test('pre-roll request fails: chapters come back and the content plays', async ({ page }) => {
+            await page.route('**/vast_preroll_routed.xml', route => route.abort());
+            await openCase(page, 'preroll-routed');
+            await page.locator(WRAPPER).click();
+            await expectChaptersBackAfterPreRollWithoutAd(page);
+        });
+
+        test('pre-roll returns no ad: chapters come back and the content plays', async ({ page }) => {
+            await openCase(page, 'preroll-empty');
+            await page.locator(WRAPPER).click();
+            await expectChaptersBackAfterPreRollWithoutAd(page);
+        });
+
+        test('pre-roll request times out: chapters come back and the content plays', async ({ page, browserName }) => {
+            // Playwright's WebKit never fires the request timeout while a route holds the request
+            test.skip(browserName === 'webkit', 'the XHR timeout does not fire on a held route in Playwright WebKit');
+            test.slow();
+            await page.route('**/vast_preroll_routed.xml', async (route) => {
+                await new Promise(resolve => setTimeout(resolve, 8000));
+                await route.fulfill({ status: 200, contentType: 'application/xml', body: PLAYABLE_VAST }).catch(() => undefined);
+            });
+            await openCase(page, 'preroll-routed');
+            await page.locator(WRAPPER).click();
+            await page.waitForTimeout(1000);
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+            await expectChaptersBackAfterPreRollWithoutAd(page);
+        });
+
         test('pre-roll: hidden during the ad, shown at the content positions after it', async ({ page }) => {
             test.slow();
             await openCase(page, 'preroll');

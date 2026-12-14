@@ -1778,6 +1778,9 @@ const fluidPlayerClass = function () {
         } else {
             self.isCurrentlyPlayingAd = true;
 
+            // The pre-roll break starts now, before its VAST request returns
+            self.hideChapters();
+
             // Workaround for Safari or Mobile Chrome - otherwise it blocks the subsequent
             // play() command, because it considers it not being triggered by the user.
             // The URL is hardcoded here to cover widest possible use cases.

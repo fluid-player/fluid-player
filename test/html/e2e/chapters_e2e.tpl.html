@@ -40,7 +40,9 @@
     <a href="?case=cors-blocked">cors-blocked</a> (open the page on localhost)
 </p>
 <p>
-    Ads and modes: <a href="?case=preroll">preroll</a> | <a href="?case=midroll-30">midroll-30</a> |
+    Ads and modes: <a href="?case=preroll">preroll</a> |
+    <a href="?case=preroll-routed">preroll-routed</a> (the spec answers the VAST request) |
+    <a href="?case=preroll-empty">preroll-empty</a> | <a href="?case=midroll-30">midroll-30</a> |
     <a href="?case=postroll">postroll</a> | <a href="?case=nonlinear">nonlinear</a> | <a href="?case=vr">vr</a>
 </p>
 
@@ -165,6 +167,9 @@
         // Same server under another host name: another origin, and the dev server sends no CORS headers
         'cors-blocked': { chapters: { file: location.protocol + '//127.0.0.1:' + location.port + FILE } },
         'preroll': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: AD }] },
+        // The spec answers this VAST request (held, aborted, ...)
+        'preroll-routed': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vast_preroll_routed.xml' }] },
+        'preroll-empty': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_no_ad.xml' }] },
         'midroll-30': { chapters: { file: FILE }, adList: [{ roll: 'midRoll', vastTag: AD, timer: 30 }] },
         'postroll': { chapters: { file: FILE }, adList: [{ roll: 'postRoll', vastTag: AD }] },
         'nonlinear': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_nonlinear_e2e.xml' }] },
