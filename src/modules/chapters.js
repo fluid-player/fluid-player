@@ -32,7 +32,7 @@ const isFiniteNumber = (value) => typeof value === 'number' && isFinite(value);
  */
 export function normalizeChapters(entries, duration) {
     if (!Array.isArray(entries) || !(duration > 0) || !isFinite(duration)) {
-        return { chapters: [], gaps: [] };
+        return { chapters: [], gaps: [], capped: false };
     }
 
     const valid = [];
