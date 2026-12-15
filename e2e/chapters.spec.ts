@@ -451,6 +451,59 @@ test.describe('chapters on the progress bar', () => {
         await expect(thumbnail).toHaveCSS('bottom', '14px');
     });
 
+    test.describe('touch', () => {
+        test.use({ hasTouch: true });
+
+        // Touch events at a time of the 75 s video. Built in the page: Playwright only has tap()
+        const touchAt = (page: Page, type: string, second: number) => page.evaluate(([eventType, s, duration]) => {
+            const bar = document.querySelector('.fluid_controls_progress_container') as HTMLElement;
+            const rect = bar.getBoundingClientRect();
+            const point = { clientX: rect.left + rect.width * s / duration, clientY: rect.top + rect.height / 2 };
+            let event: Event;
+            try {
+                const touch = new Touch({ identifier: 1, target: bar, ...point });
+                const touches = eventType === 'touchend' ? [] : [touch];
+                event = new TouchEvent(eventType, { bubbles: true, touches, targetTouches: touches, changedTouches: [touch] });
+            } catch (_ignored) {
+                // No Touch constructor in this engine: the same shape on a plain event
+                event = new Event(eventType, { bubbles: true });
+                Object.defineProperty(event, 'touches', { value: eventType === 'touchend' ? [] : [point] });
+            }
+            bar.dispatchEvent(event);
+        }, [type, second, DURATION] as const);
+
+        test('a drag after a tap shows the title at the finger, not over the hover time left by the tap', async ({ page }) => {
+            await openCase(page, 'file');
+            const box = await barBox(page);
+            const timeTooltip = page.locator('.fluid_timeline_preview');
+
+            // A tap at 10 s, then the mousemove the browser sends after it: the hover time stays at 10 s
+            await page.touchscreen.tap(box.x + box.width * 10 / DURATION, box.y + box.height / 2);
+            await page.mouse.move(box.x + box.width * 10 / DURATION, box.y + box.height / 2);
+            await expect(timeTooltip).toBeVisible();
+
+            // Drag from 45 s to 50 s
+            await touchAt(page, 'touchstart', 45);
+            await touchAt(page, 'touchmove', 50);
+            await expect(title(page)).toBeVisible();
+            await expect(title(page)).toHaveText('Part two');
+
+            // Centred on the finger and above the bar; the stale hover time is gone
+            const titleBox = (await title(page).boundingBox())!;
+            expect(Math.abs(titleBox.x + titleBox.width / 2 - (box.x + box.width * 50 / DURATION))).toBeLessThanOrEqual(2);
+            expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(box.y);
+            await expect(timeTooltip).toBeHidden();
+
+            // It follows the finger across a gap, and hides on lift
+            await touchAt(page, 'touchmove', 65);
+            await expect(title(page)).toHaveText('Credits');
+            const movedBox = (await title(page).boundingBox())!;
+            expect(Math.abs(movedBox.x + movedBox.width / 2 - (box.x + box.width * 65 / DURATION))).toBeLessThanOrEqual(2);
+            await touchAt(page, 'touchend', 65);
+            await expect(title(page)).toBeHidden();
+        });
+    });
+
     test.describe('data clean-up', () => {
         const cases: Record<string, { chapters: object[]; gaps: number[] }> = {
             'out-of-order': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },

@@ -616,7 +616,7 @@ export default function (playerInstance) {
         return copyChapter(findChapter(playerInstance.domRef.player.currentTime));
     };
 
-    const showTitleAt = (event) => {
+    const showTitleAt = (event, isTouch) => {
         const { progressContainer } = playerInstance.domRef.controls;
 
         if (state.status !== 'shown' || playerInstance.isCurrentlyPlayingAd || !state.elements) {
@@ -660,7 +660,13 @@ export default function (playerInstance) {
         const titleWidth = title.offsetWidth;
         const keepInsideBar = left => Math.max(0, Math.min(left, totalWidth - titleWidth));
 
-        if (timeTooltip && timeTooltip.style.display !== 'none' && timeTooltip.offsetHeight) {
+        if (isTouch && timeTooltip) {
+            // The hover time has no touch handling: one shown now is left over from a tap's synthetic mousemove, at
+            // another position. Hide it so the title under the finger isn't read as that time
+            timeTooltip.style.display = 'none';
+        }
+
+        if (!isTouch && timeTooltip && timeTooltip.style.display !== 'none' && timeTooltip.offsetHeight) {
             // Just above the hover time, on the same left edge, so both read as one tooltip. The hover time is
             // already kept inside the bar; a wider title moves both left so neither runs past the bar's end
             const widest = Math.max(titleWidth, timeTooltip.offsetWidth);
@@ -669,7 +675,7 @@ export default function (playerInstance) {
             timeTooltip.style.left = left + 'px';
             title.style.top = (timeTooltip.offsetTop - title.offsetHeight - 2) + 'px';
         } else {
-            // No hover time (touch): centred on the finger
+            // Touch, or no hover time: centred on the finger
             title.style.left = keepInsideBar(offsetX - titleWidth / 2) + 'px';
             title.style.top = (-title.offsetHeight - 8) + 'px';
         }
@@ -680,7 +686,7 @@ export default function (playerInstance) {
             return;
         }
 
-        showTitleAt(event);
+        showTitleAt(event, false);
     };
 
     const onMouseLeave = () => {
@@ -693,7 +699,7 @@ export default function (playerInstance) {
 
     const onTouchMove = (event) => {
         state.lastTouchTime = Date.now();
-        showTitleAt(event);
+        showTitleAt(event, true);
     };
 
     const onTouchEnd = () => {
