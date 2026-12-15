@@ -44,7 +44,7 @@
                         </TrackingEvents>
                         <NonLinear width="480" height="90" minSuggestedDuration="00:00:10" scalable="true" maintainAspectRatio="true">
                             <StaticResource creativeType="image/png">
-                                <![CDATA[ https://mms.businesswire.com/media/20150623005446/en/473787/21/iab_tech_lab.jpg ]]>
+                                <![CDATA[ /static/media/banner_480x90.png ]]>
                             </StaticResource>
 
                             <NonLinearClickTracking>

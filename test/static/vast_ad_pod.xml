@@ -17,7 +17,7 @@
                             <ClickThrough><![CDATA[/clicktrough]]></ClickThrough>
                         </VideoClicks>
                         <MediaFiles>
-                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[https://cdn.jsdelivr.net/npm/big-buck-bunny-1080p@0.0.6/video.mp4]]></MediaFile>
+                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[/static/media/ad_pod_1of3.mp4]]></MediaFile>
                         </MediaFiles>
                         <Icons>
                             <Icon>
@@ -58,7 +58,7 @@
                             <ClickThrough><![CDATA[/clicktrough]]></ClickThrough>
                         </VideoClicks>
                         <MediaFiles>
-                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[https://cdn.jsdelivr.net/npm/big-buck-bunny-1080p@0.0.6/video.mp4]]></MediaFile>
+                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[/static/media/ad_pod_2of3.mp4]]></MediaFile>
                         </MediaFiles>
                         <Icons>
                             <Icon>
@@ -108,9 +108,9 @@
             <Creatives>
                 <Creative id="5480" sequence="1">
                     <NonLinearAds>
-                        <NonLinear width="480" height="150" minSuggestedDuration="00:00:05" scalable="true" maintainAspectRatio="true">
+                        <NonLinear width="480" height="90" minSuggestedDuration="00:00:05" scalable="true" maintainAspectRatio="true">
                             <StaticResource creativeType="image/png">
-                                <![CDATA[ https://placekitten.com/480/150 ]]>
+                                <![CDATA[ /static/media/banner_480x90.png ]]>
                             </StaticResource>
 
                             <NonLinearClickTracking>
@@ -143,7 +143,7 @@
                             <ClickThrough><![CDATA[/clicktrough]]></ClickThrough>
                         </VideoClicks>
                         <MediaFiles>
-                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[https://cdn.jsdelivr.net/npm/big-buck-bunny-1080p@0.0.6/video.mp4]]></MediaFile>
+                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[/static/media/ad_pod_3of3.mp4]]></MediaFile>
                         </MediaFiles>
                         <Icons>
                             <Icon>

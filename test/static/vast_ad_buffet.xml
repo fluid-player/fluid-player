@@ -17,7 +17,7 @@
                             <ClickThrough><![CDATA[/clicktrough]]></ClickThrough>
                         </VideoClicks>
                         <MediaFiles>
-                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[https://cdn.jsdelivr.net/npm/big-buck-bunny-1080p@0.0.6/video.mp4]]></MediaFile>
+                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[/static/media/ad_15s.mp4]]></MediaFile>
                         </MediaFiles>
                         <Icons>
                             <Icon>
@@ -58,7 +58,7 @@
                             <ClickThrough><![CDATA[/clicktrough]]></ClickThrough>
                         </VideoClicks>
                         <MediaFiles>
-                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[https://cdn.jsdelivr.net/npm/big-buck-bunny-1080p@0.0.6/video.mp4]]></MediaFile>
+                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[/static/media/ad_15s.mp4]]></MediaFile>
                         </MediaFiles>
                         <Icons>
                             <Icon>
@@ -99,7 +99,7 @@
                             <ClickThrough><![CDATA[/clicktrough]]></ClickThrough>
                         </VideoClicks>
                         <MediaFiles>
-                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[https://cdn.jsdelivr.net/npm/big-buck-bunny-1080p@0.0.6/video.mp4]]></MediaFile>
+                            <MediaFile delivery="progressive" type="video/mp4"><![CDATA[/static/media/ad_15s.mp4]]></MediaFile>
                         </MediaFiles>
                         <Icons>
                             <Icon>

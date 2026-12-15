@@ -3,168 +3,168 @@
         "id": 0,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_01.jpg",
+        "title": "Video 01",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 1,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_02.jpg",
+        "title": "Video 02",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 2,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_03.jpg",
+        "title": "Video 03",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 3,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_04.jpg",
+        "title": "Video 04",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 4,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_05.jpg",
+        "title": "Video 05",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 5,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_06.jpg",
+        "title": "Video 06",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 6,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_07.jpg",
+        "title": "Video 07",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 7,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_08.jpg",
+        "title": "Video 08",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 8,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_09.jpg",
+        "title": "Video 09",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 9,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_10.jpg",
+        "title": "Video 10",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 10,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_11.jpg",
+        "title": "Video 11",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 11,
         "sources": [
             {
-                "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+                "url": "/static/media/stream/master.m3u8",
                 "mimeType": "application/x-mpegurl",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
-        "title": "HLS VOD",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_12.jpg",
+        "title": "Video 12",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     }
 ]
