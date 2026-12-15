@@ -278,7 +278,8 @@ export default function (playerInstance) {
         state.status = 'loading';
 
         // The request has the same timeout, but not every engine fires it (WebKit can deliver a late reply):
-        // after 5 s the load counts as failed and a late reply is ignored
+        // after 5 s without an answer the load counts as failed and a late reply is ignored. Only the file is timed,
+        // not the parser chunk loaded alongside it
         const timeoutId = setTimeout(() => {
             if (token === state.loadToken && state.status === 'loading') {
                 state.loadToken++;
@@ -287,10 +288,13 @@ export default function (playerInstance) {
         }, LOAD_TIMEOUT_MS);
         state.listeners.push(() => clearTimeout(timeoutId));
 
-        Promise.all([loadParser(), playerInstance.sendRequestAsync(url, false, LOAD_TIMEOUT_MS)])
-            .then(([Parser, response]) => {
-                clearTimeout(timeoutId);
+        const request = playerInstance.sendRequestAsync(url, false, LOAD_TIMEOUT_MS).then((response) => {
+            clearTimeout(timeoutId);
+            return response;
+        });
 
+        Promise.all([loadParser(), request])
+            .then(([Parser, response]) => {
                 if (token !== state.loadToken || state.status !== 'loading') {
                     return;
                 }

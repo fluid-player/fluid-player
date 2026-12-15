@@ -692,6 +692,31 @@ test.describe('chapters on the progress bar', () => {
         });
     });
 
+    test('a file answered in time draws, even when the WebVTT parser takes longer than 5 seconds to load', async ({ page }) => {
+        test.slow();
+        let fileAnsweredAt = 0;
+        let parserAnsweredAt = 0;
+        await page.route('**/chapters_routed.vtt', async (route) => {
+            await route.fulfill({ status: 200, contentType: 'text/vtt', body: CHAPTERS_VTT });
+            fileAnsweredAt = Date.now();
+        });
+        await page.route(/\/webvtt\.[^/]*\.js(\?|$)/, async (route) => {
+            await new Promise(resolve => setTimeout(resolve, 6000));
+            parserAnsweredAt = Date.now();
+            await route.continue().catch(() => undefined);
+        });
+
+        await openCase(page, 'routed', false);
+        await page.waitForFunction(() => ['shown', 'failed']
+            .includes((window as any).fluidPlayerDebug[0].internals.chaptersState.status), undefined, { timeout: 20000 });
+
+        // The file came at once, the parser only after the 5 s timeout
+        expect(fileAnsweredAt).toBeGreaterThan(0);
+        expect(parserAnsweredAt - fileAnsweredAt).toBeGreaterThan(5000);
+        expect(await getChapters(page)).toEqual(FIXTURE_CHAPTERS);
+        await expectGapsAt(page, [20, 40, 60]);
+    });
+
     test('a file from another origin with CORS loads without credentials', async ({ page, context }) => {
         // The browser would send this cookie if the request were made with credentials
         await context.addCookies([{ name: 'session', value: 'secret', domain: 'chapters-cross-origin.test', path: '/' }]);
