@@ -300,6 +300,49 @@ test.describe('chapters on the progress bar', () => {
             expect(await getChapters(page)).toHaveLength(500);
             expect(opened.errors).toEqual([]);
         });
+
+        test('without ResizeObserver, the gaps follow theater mode and the mini player', async ({ page }) => {
+            // Browsers without ResizeObserver: theater mode and the mini player resize the bar without a window event
+            await page.addInitScript(() => { delete (window as any).ResizeObserver; });
+            const opened = await openCase(page, 'dense-list');
+            expect(await page.evaluate(() => typeof (window as any).ResizeObserver)).toBe('undefined');
+            const toggleTheater = () => page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.theatreToggle());
+            const barWidth = async () => (await drawnGaps(page)).width;
+
+            // Theater mode widens this page's bar by a few px only (the body margins). Size the page so that it
+            // crosses 1125 px, where 0.4 s (4 chapters) becomes 6 px or more and more gaps fit
+            const startWidth = await barWidth();
+            await toggleTheater();
+            const theaterGain = await barWidth() - startWidth;
+            await toggleTheater();
+            expect(theaterGain).toBeGreaterThan(4);
+            const viewportWidth = page.viewportSize()!.width + Math.round(1125 - theaterGain / 2 - startWidth);
+            await page.setViewportSize({ width: viewportWidth, height: 800 });
+            await expect.poll(barWidth).toBeLessThan(1125);
+            const normalWidth = await barWidth();
+            await expect.poll(async () => (await drawnGaps(page)).lefts.length).toBeLessThan(125);
+            const normal = await expectThinnedGaps(page);
+
+            // Theater mode widens the bar: more gaps fit
+            await toggleTheater();
+            expect(await barWidth()).toBeGreaterThan(1125);
+            await expect.poll(async () => (await drawnGaps(page)).lefts.length).toBeGreaterThan(normal.length);
+            await expectThinnedGaps(page);
+
+            await toggleTheater();
+            await expect.poll(async () => (await drawnGaps(page)).lefts).toEqual(normal);
+
+            // The mini player narrows it: fewer gaps, still 6 px apart
+            await page.evaluate(() => (window as any).instance.toggleMiniPlayer(true));
+            expect((await drawnGaps(page)).width).toBeLessThan(normalWidth);
+            await expect.poll(async () => (await drawnGaps(page)).lefts.length).toBeLessThan(normal.length);
+            await expectThinnedGaps(page);
+
+            await page.evaluate(() => (window as any).instance.toggleMiniPlayer(false));
+            await expect.poll(async () => (await drawnGaps(page)).lefts).toEqual(normal);
+
+            expect(opened.errors).toEqual([]);
+        });
     });
 
     test('the track, played and buffered bars are masked, the knob is not', async ({ page }) => {

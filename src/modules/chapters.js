@@ -448,8 +448,8 @@ export default function (playerInstance) {
         layoutGaps();
 
         // Redrawn when the bar's width changes (window resize, fullscreen, theater, mini player, rotation). Without
-        // ResizeObserver, window resize and fullscreen changes are listened to (initChapters), and the width is
-        // checked again when the chapters are shown or hovered
+        // ResizeObserver, window resize, fullscreen, theater and mini player changes are listened to (initChapters),
+        // and the width is checked again when the chapters are shown or hovered
         if (typeof window.ResizeObserver === 'function') {
             state.resizeObserver = new window.ResizeObserver(() => layoutGaps());
             state.resizeObserver.observe(progressContainer);
@@ -854,6 +854,10 @@ export default function (playerInstance) {
             listen(window, 'resize', layoutGaps);
             listen(document, 'fullscreenchange', layoutGaps);
             listen(document, 'webkitfullscreenchange', layoutGaps);
+            // Theater mode and the mini player resize this player's bar without a window event
+            listen(player, 'theatreModeOn', layoutGaps);
+            listen(player, 'theatreModeOff', layoutGaps);
+            listen(player, 'miniPlayerToggle', layoutGaps);
         }
 
         playerInstance.destructors.push(() => {
