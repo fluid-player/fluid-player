@@ -7,6 +7,10 @@ const LOAD_TIMEOUT_MS = 5000;
 const TOUCH_MOUSE_GUARD_MS = 800;
 // Two times closer than this are the same point on the bar
 const SAME_TIME_EPSILON = 0.001;
+// Chapters drawn at most; later ones are left out. Each chapter costs a gap element and two mask stops, so this bounds
+// the work for any file or list. 500 is 2.5 times the busiest case QA plans for (200 chapters); beyond it the 2 px gaps
+// take most of a 1280 px bar and the chapters can no longer be told apart or hovered
+const MAX_CHAPTERS = 500;
 
 const isFiniteNumber = (value) => typeof value === 'number' && isFinite(value);
 
@@ -19,10 +23,12 @@ const isFiniteNumber = (value) => typeof value === 'number' && isFinite(value);
  * 3. A missing end runs to the next greater start, or to the end of the video.
  * 4. Drops chapters starting at or after the duration; cuts ends at the duration.
  * 5. An overlapping chapter starts where the previous one ends; one left with no length is dropped.
+ * 6. Keeps the first MAX_CHAPTERS chapters; capped tells whether any were left out.
  *
  * @param {Array} entries
  * @param {number} duration
- * @returns {{chapters: Array<{index: number, title: string, startTime: number, endTime: number}>, gaps: number[]}}
+ * @returns {{chapters: Array<{index: number, title: string, startTime: number, endTime: number}>, gaps: number[],
+ *     capped: boolean}}
  */
 export function normalizeChapters(entries, duration) {
     if (!Array.isArray(entries) || !(duration > 0) || !isFinite(duration)) {
@@ -56,33 +62,48 @@ export function normalizeChapters(entries, duration) {
     // Array.prototype.sort is stable in every supported engine
     valid.sort((a, b) => a.startTime - b.startTime);
 
-    valid.forEach((chapter, i) => {
-        if (chapter.endTime !== undefined) {
-            return;
+    // A missing end runs to the next greater start: one backward pass, since equal starts sit next to each other
+    let nextGreaterStart = duration;
+    for (let i = valid.length - 1; i >= 0; i--) {
+        const chapter = valid[i];
+        const next = valid[i + 1];
+
+        if (next && next.startTime > chapter.startTime) {
+            nextGreaterStart = next.startTime;
         }
 
-        const next = valid.slice(i + 1).find(other => other.startTime > chapter.startTime);
-        chapter.endTime = next ? next.startTime : duration;
-    });
+        if (chapter.endTime === undefined) {
+            chapter.endTime = nextGreaterStart;
+        }
+    }
 
     const chapters = [];
     let cursor = 0;
 
-    valid.forEach((chapter) => {
+    let capped = false;
+
+    for (let i = 0; i < valid.length; i++) {
+        const chapter = valid[i];
+
         if (chapter.startTime >= duration) {
-            return;
+            break;
         }
 
         const startTime = Math.max(chapter.startTime, cursor);
         const endTime = Math.min(chapter.endTime, duration);
 
         if (startTime >= endTime) {
-            return;
+            continue;
+        }
+
+        if (chapters.length === MAX_CHAPTERS) {
+            capped = true;
+            break;
         }
 
         chapters.push({ index: chapters.length, title: chapter.title, startTime, endTime });
         cursor = endTime;
-    });
+    }
 
     const gaps = [];
     const addGap = (time) => {
@@ -90,7 +111,8 @@ export function normalizeChapters(entries, duration) {
             return;
         }
 
-        if (!gaps.some(gap => Math.abs(gap - time) < SAME_TIME_EPSILON)) {
+        // Chapters are in order and don't overlap, so gaps come in ascending order: only the last one can be the same
+        if (!gaps.length || time - gaps[gaps.length - 1] >= SAME_TIME_EPSILON) {
             gaps.push(time);
         }
     };
@@ -104,9 +126,7 @@ export function normalizeChapters(entries, duration) {
         }
     });
 
-    gaps.sort((a, b) => a - b);
-
-    return { chapters, gaps };
+    return { chapters, gaps, capped };
 }
 
 /**
@@ -381,7 +401,7 @@ export default function (playerInstance) {
             return;
         }
 
-        const { chapters, gaps } = normalizeChapters(state.entries, duration);
+        const { chapters, gaps, capped } = normalizeChapters(state.entries, duration);
 
         if (!chapters.length) {
             fail(`no valid chapters in the ${state.source}`);
@@ -393,6 +413,10 @@ export default function (playerInstance) {
         state.duration = duration;
         buildElements();
         debug(`${chapters.length} chapters drawn from the ${state.source}`);
+
+        if (capped) {
+            debug(`more than ${MAX_CHAPTERS} chapters in the ${state.source}: only the first ${MAX_CHAPTERS} are drawn`);
+        }
 
         state.status = 'hidden';
 

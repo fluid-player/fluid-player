@@ -125,6 +125,25 @@ async function setPlaybackRate(page: Page, rate: number) {
 
 const title = (page: Page) => page.locator(`${BAR} .fluid_chapter_title`);
 
+// 50000 chapters of 2 ms: the first 500 (0 to 1 s) are drawn, with a debug message, and the page still answers
+async function expectCapped(page: Page, opened: Opened) {
+    const chapters = await getChapters(page);
+    expect(chapters).toHaveLength(500);
+    expect(chapters[0]).toEqual({ index: 0, title: 'Chapter 0', startTime: 0, endTime: 0.002 });
+    expect(chapters[499].title).toBe('Chapter 499');
+    expect(chapters[499].endTime).toBeCloseTo(1, 6);
+    // A gap at each start but the first, and one at the end of the last
+    await expect(page.locator(`${BAR} .fluid_chapters .fluid_chapter_gap`)).toHaveCount(500);
+    await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+    expect(opened.consoleLines.some(line => line.includes('only the first 500 are drawn'))).toBe(true);
+    expect(opened.errors).toEqual([]);
+
+    await seekPaused(page, 0.5);
+    expect((await getCurrentChapter(page)).title).toBe('Chapter 250');
+    await seekPaused(page, 30);
+    expect(await getCurrentChapter(page)).toBeNull();
+}
+
 test.describe('chapters on the progress bar', () => {
 
     test.beforeEach(async ({ page }) => {
@@ -471,6 +490,35 @@ test.describe('chapters on the progress bar', () => {
             await hoverAt(page, 5);
             await expect(page.locator('.fluid_timeline_preview')).toBeVisible();
             await expect(title(page)).toBeHidden();
+        });
+
+        test('a very large file draws only the first 500 chapters, without hanging the page', async ({ page }) => {
+            // 50000 cues 2 ms apart (about 1.4 MB)
+            const cues = Array.from({ length: 50000 }, (_, i) => {
+                const time = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:` +
+                    `${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
+                return `${time(i * 2)} --> ${time(i * 2 + 2)}\nChapter ${i}\n`;
+            });
+            await page.route('**/chapters_routed.vtt', route => route.fulfill({
+                status: 200, contentType: 'text/vtt', body: `WEBVTT\n\n${cues.join('\n')}`,
+            }));
+
+            const opened = await openCase(page, 'routed');
+            await expectCapped(page, opened);
+        });
+
+        test('a very large list draws only the first 500 chapters, and is cleaned in linear time', async ({ page }) => {
+            const opened = await openCase(page, 'many-list');
+            await expectCapped(page, opened);
+
+            // Clean-up alone, 50000 entries without end times (quadratic before: about 10 s)
+            const elapsed = await page.evaluate(() => {
+                const entries = Array.from({ length: 50000 }, (_, i) => ({ startTime: i * 0.002, title: `C${i}` }));
+                const start = performance.now();
+                (window as any).fluidPlayerDebug[0].internals.normalizeChapters(entries, 75);
+                return performance.now() - start;
+            });
+            expect(elapsed).toBeLessThan(1000);
         });
 
         test('WebVTT format variants give the same chapters', async ({ page }) => {

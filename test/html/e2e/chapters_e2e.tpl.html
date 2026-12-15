@@ -23,7 +23,8 @@
     <a href="?case=overlap-a">overlap-a</a> | <a href="?case=overlap-b">overlap-b</a> |
     <a href="?case=overlap-c">overlap-c</a> | <a href="?case=overlap-d">overlap-d</a> |
     <a href="?case=starts-at-10">starts-at-10</a> | <a href="?case=html">html</a> |
-    <a href="?case=html-file">html-file</a> | <a href="?case=long-title">long-title</a> | <a href="?case=thumbs">thumbs</a>
+    <a href="?case=html-file">html-file</a> | <a href="?case=long-title">long-title</a> | <a href="?case=thumbs">thumbs</a> |
+    <a href="?case=many-list">many-list</a>
 </p>
 <p>
     Formats: <a href="?case=formats-bom-crlf">formats-bom-crlf</a> |
@@ -156,6 +157,12 @@
         'thumbs': {
             chapters: { file: FILE },
             timelinePreview: { file: '/static/thumbnails.vtt', type: 'VTT' }
+        },
+        // 50000 chapters 2 ms apart, no end times: only the first 500 are drawn
+        'many-list': {
+            chapters: {
+                list: Array.from({ length: 50000 }, function (_, i) { return { startTime: i * 0.002, title: 'Chapter ' + i }; })
+            }
         },
         'formats-bom-crlf': { chapters: { file: '/static/e2e/chapters_formats_bom_crlf.vtt' } },
         'formats-hours': { chapters: { file: '/static/e2e/chapters_formats_hours_ids_notes.vtt' } },
