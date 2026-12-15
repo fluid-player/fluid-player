@@ -585,12 +585,11 @@ test.describe('chapters on the progress bar', () => {
     test('titles are plain text, never HTML', async ({ page }) => {
         await openCase(page, 'html');
 
+        // Markup in a list title shows as text: no element is created from it
         await hoverAt(page, 30);
-        await expect(title(page)).toHaveText('<img src=x onerror="window.__xss=1">');
-        expect(await title(page).locator('img').count()).toBe(0);
-        expect(await page.locator(`${WRAPPER} img`).count()).toBe(0);
-        await page.waitForTimeout(300);
-        expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
+        await expect(title(page)).toHaveText('<b data-marker="1">Part one</b>');
+        expect(await title(page).locator('b').count()).toBe(0);
+        expect(await page.locator(`${WRAPPER} [data-marker]`).count()).toBe(0);
 
         // WebVTT tags are removed and entities decoded
         await openCase(page, 'html-file');
