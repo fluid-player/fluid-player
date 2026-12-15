@@ -125,6 +125,32 @@ async function setPlaybackRate(page: Page, rate: number) {
 
 const title = (page: Page) => page.locator(`${BAR} .fluid_chapter_title`);
 
+const MIN_GAP_SPACING_PX = 6;
+
+// The drawn gaps as percentages of the bar, from the gap elements and from the mask's transparent stops
+async function drawnGaps(page: Page) {
+    return page.evaluate((bar) => {
+        const container = document.querySelector(bar) as HTMLElement;
+        const lefts = Array.from(container.querySelectorAll('.fluid_chapters .fluid_chapter_gap'))
+            .map(gap => parseFloat((gap as HTMLElement).style.left));
+        const mask = container.style.getPropertyValue('--fluid-chapters-mask');
+        const masked = Array.from(mask.matchAll(/transparent calc\(([\d.]+)% - 1px\)/g)).map(match => parseFloat(match[1]));
+        return { lefts, masked, width: container.getBoundingClientRect().width };
+    }, BAR);
+}
+
+// Drawn gaps at least 6 px apart, the same in the elements and the mask; returns their percentages
+async function expectThinnedGaps(page: Page) {
+    const { lefts, masked, width } = await drawnGaps(page);
+    expect(lefts.length).toBeGreaterThan(0);
+    expect(masked).toEqual(lefts);
+    for (let i = 1; i < lefts.length; i++) {
+        // The percentages are rounded to 4 decimals: allow that much
+        expect((lefts[i] - lefts[i - 1]) / 100 * width).toBeGreaterThanOrEqual(MIN_GAP_SPACING_PX - 0.01);
+    }
+    return lefts;
+}
+
 // 50000 chapters of 2 ms: the first 500 (0 to 1 s) are drawn, with a debug message, and the page still answers
 async function expectCapped(page: Page, opened: Opened) {
     const chapters = await getChapters(page);
@@ -132,9 +158,10 @@ async function expectCapped(page: Page, opened: Opened) {
     expect(chapters[0]).toEqual({ index: 0, title: 'Chapter 0', startTime: 0, endTime: 0.002 });
     expect(chapters[499].title).toBe('Chapter 499');
     expect(chapters[499].endTime).toBeCloseTo(1, 6);
-    // A gap at each start but the first, and one at the end of the last
-    await expect(page.locator(`${BAR} .fluid_chapters .fluid_chapter_gap`)).toHaveCount(500);
+    // 500 gap times (each start but the first, and the end of the last) in about 15 px: only a few are drawn
     await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+    const lefts = await expectThinnedGaps(page);
+    expect(lefts.length).toBeLessThan(10);
     expect(opened.consoleLines.some(line => line.includes('only the first 500 are drawn'))).toBe(true);
     expect(opened.errors).toEqual([]);
 
@@ -217,6 +244,62 @@ test.describe('chapters on the progress bar', () => {
 
         // Resizing doesn't request the file again
         expect(chapterRequests).toHaveLength(1);
+    });
+
+    test.describe('dense chapters: gaps under 6 px from the previous drawn one are skipped', () => {
+        // 500 chapters 0.1 s apart (0 to 50 s), no end times: 499 gap times, about 1.5 px apart at 1280 px
+        test('at 1280 px, fewer gaps 6 px apart or more, in the elements and the mask; every chapter is kept', async ({ page }) => {
+            await openCase(page, 'dense-list');
+
+            const chapters = await getChapters(page);
+            expect(chapters).toHaveLength(500);
+            expect(chapters[123]).toEqual({ index: 123, title: 'Chapter 123', startTime: 12.3, endTime: 12.4 });
+
+            const lefts = await expectThinnedGaps(page);
+            expect(lefts.length).toBeLessThan(499);
+            expect(lefts.length).toBeGreaterThan(50);
+            // The first gap is always drawn
+            expect(lefts[0]).toBeCloseTo(0.1 / DURATION * 100, 3);
+        });
+
+        test('hovering a chapter whose gap was skipped shows its title', async ({ page }) => {
+            // The player fills the page width: tall enough for its progress bar to be on screen
+            await page.setViewportSize({ width: 1280, height: 1000 });
+            await openCase(page, 'dense-list');
+            const lefts = await expectThinnedGaps(page);
+            const drawnStarts = new Set(lefts.map(left => Math.round(left / 100 * DURATION * 10)));
+
+            // A chapter whose start and both neighbours' starts were skipped, so a hover a pixel off still lands on a
+            // chapter without a gap
+            let index = 200;
+            while ([index - 1, index, index + 1].some(i => drawnStarts.has(i))) {
+                index++;
+            }
+            expect(index).toBeLessThan(499);
+
+            await hoverAt(page, index / 10 + 0.05);
+            await expect(title(page)).toBeVisible();
+            const shown = await title(page).textContent();
+            expect([`Chapter ${index - 1}`, `Chapter ${index}`, `Chapter ${index + 1}`]).toContain(shown);
+            expect(drawnStarts.has(Number(shown!.replace('Chapter ', '')))).toBe(false);
+        });
+
+        test('narrowing the bar thins the gaps further, widening brings them back', async ({ page }) => {
+            const opened = await openCase(page, 'dense-list');
+            const wide = await expectThinnedGaps(page);
+
+            await page.setViewportSize({ width: 400, height: 700 });
+            await expect.poll(async () => (await drawnGaps(page)).lefts.length).toBeLessThan(wide.length);
+            const narrow = await expectThinnedGaps(page);
+            expect(narrow.length).toBeGreaterThan(5);
+
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await expect.poll(async () => (await drawnGaps(page)).lefts).toEqual(wide);
+            await expectThinnedGaps(page);
+
+            expect(await getChapters(page)).toHaveLength(500);
+            expect(opened.errors).toEqual([]);
+        });
     });
 
     test('the track, played and buffered bars are masked, the knob is not', async ({ page }) => {

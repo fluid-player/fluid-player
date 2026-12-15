@@ -7,12 +7,40 @@ const LOAD_TIMEOUT_MS = 5000;
 const TOUCH_MOUSE_GUARD_MS = 800;
 // Two times closer than this are the same point on the bar
 const SAME_TIME_EPSILON = 0.001;
-// Chapters drawn at most; later ones are left out. Each chapter costs a gap element and two mask stops, so this bounds
-// the work for any file or list. 500 is 2.5 times the busiest case QA plans for (200 chapters); beyond it the 2 px gaps
-// take most of a 1280 px bar and the chapters can no longer be told apart or hovered
+// Chapters kept at most; later ones are left out. This bounds the work for any file or list (clean-up, gap elements,
+// mask stops, the hover and current-chapter lookups). 500 is 2.5 times the busiest case QA plans for (200 chapters);
+// beyond it a chapter is under 3 px of a 1280 px bar on average, too narrow to hover reliably
 const MAX_CHAPTERS = 500;
+// Gaps closer than this to the previous drawn gap, at the bar's current width, are not drawn: 2 px gaps packed tighter
+// would leave little of the bar visible. Only the marks thin out; every chapter is still kept, hovered and reported
+const MIN_GAP_SPACING_PX = 6;
 
 const isFiniteNumber = (value) => typeof value === 'number' && isFinite(value);
+
+/**
+ * The gaps to draw on a bar of the given width: left to right, a gap is kept when it's at least MIN_GAP_SPACING_PX
+ * from the previous kept one. The first gap is always kept.
+ *
+ * @param {number[]} gaps Ascending times
+ * @param {number} duration
+ * @param {number} width Bar width in px, > 0
+ * @returns {number[]}
+ */
+function thinGaps(gaps, duration, width) {
+    const minTime = MIN_GAP_SPACING_PX * duration / width;
+    const kept = [];
+
+    gaps.forEach((gap) => {
+        // The small tolerance keeps gaps exactly MIN_GAP_SPACING_PX apart despite floating-point rounding
+        if (!kept.length || gap - kept[kept.length - 1] >= minTime * (1 - 1e-9)) {
+            kept.push(gap);
+        }
+    });
+
+    return kept;
+}
+
+const sameGaps = (a, b) => !!a && !!b && a.length === b.length && a.every((gap, i) => gap === b[i]);
 
 /**
  * Cleans the chapter entries for a video of the given duration.
@@ -170,6 +198,10 @@ export default function (playerInstance) {
         entries: null,
         chapters: [],
         gaps: [],
+        // The gaps drawn (elements and mask), and the bar width they were thinned for
+        drawnGaps: null,
+        drawnWidth: null,
+        resizeObserver: null,
         duration: 0,
         loadToken: 0,
         lastFiredIndex: null,
@@ -334,7 +366,7 @@ export default function (playerInstance) {
         const stops = [];
         let previous = '0px';
 
-        state.gaps.forEach((gap) => {
+        (state.drawnGaps || []).forEach((gap) => {
             const percent = (gap / state.duration * 100).toFixed(4) + '%';
             stops.push(`#000 ${previous} calc(${percent} - 1px)`);
             stops.push(`transparent calc(${percent} - 1px) calc(${percent} + 1px)`);
@@ -346,19 +378,60 @@ export default function (playerInstance) {
         return `linear-gradient(to right, ${stops.join(', ')})`;
     };
 
+    /**
+     * Draws the gaps thinned for the bar's current width (gap elements and mask together). Does nothing when the
+     * width hasn't changed. While the bar has no width (hidden), the gaps already drawn stay; on the first draw every
+     * gap is drawn, and they thin out as soon as the bar has a width.
+     */
+    const layoutGaps = () => {
+        if (!state.elements) {
+            return;
+        }
+
+        const { progressContainer } = playerInstance.domRef.controls;
+        const width = progressContainer.getBoundingClientRect().width;
+
+        if (width === state.drawnWidth || (!(width > 0) && state.drawnGaps)) {
+            return;
+        }
+
+        state.drawnWidth = width;
+        const drawn = width > 0 ? thinGaps(state.gaps, state.duration, width) : state.gaps.slice();
+
+        if (sameGaps(drawn, state.drawnGaps)) {
+            return;
+        }
+
+        state.drawnGaps = drawn;
+
+        const holder = state.elements.holder;
+        while (holder.firstChild) {
+            holder.removeChild(holder.firstChild);
+        }
+
+        drawn.forEach((gap) => {
+            const gapElement = document.createElement('div');
+            gapElement.className = 'fluid_chapter_gap';
+            gapElement.style.left = (gap / state.duration * 100).toFixed(4) + '%';
+            holder.appendChild(gapElement);
+        });
+
+        if (state.status === 'shown') {
+            progressContainer.style.setProperty('--fluid-chapters-mask', buildMask());
+        }
+
+        if (drawn.length < state.gaps.length) {
+            debug(`${drawn.length} of ${state.gaps.length} chapter gaps drawn: the others are under ` +
+                `${MIN_GAP_SPACING_PX} px from the previous one on a ${Math.round(width)} px bar`);
+        }
+    };
+
     const buildElements = () => {
         const { progressContainer, adMarkers } = playerInstance.domRef.controls;
 
         const holder = document.createElement('div');
         holder.className = 'fluid_chapters';
         holder.setAttribute('aria-hidden', 'true');
-
-        state.gaps.forEach((gap) => {
-            const gapElement = document.createElement('div');
-            gapElement.className = 'fluid_chapter_gap';
-            gapElement.style.left = (gap / state.duration * 100).toFixed(4) + '%';
-            holder.appendChild(gapElement);
-        });
 
         // Under the ad markers, so ad markers paint over chapter gaps
         progressContainer.insertBefore(holder, adMarkers && adMarkers.parentNode === progressContainer ? adMarkers : null);
@@ -370,6 +443,24 @@ export default function (playerInstance) {
         progressContainer.appendChild(title);
 
         state.elements = { holder, title };
+        state.drawnGaps = null;
+        state.drawnWidth = null;
+        layoutGaps();
+
+        // Redrawn when the bar's width changes (window resize, fullscreen, theater, mini player, rotation). Without
+        // ResizeObserver, window resize and fullscreen changes are listened to (initChapters), and the width is
+        // checked again when the chapters are shown or hovered
+        if (typeof window.ResizeObserver === 'function') {
+            state.resizeObserver = new window.ResizeObserver(() => layoutGaps());
+            state.resizeObserver.observe(progressContainer);
+        }
+    };
+
+    const stopResizeObserver = () => {
+        if (state.resizeObserver) {
+            state.resizeObserver.disconnect();
+            state.resizeObserver = null;
+        }
     };
 
     const removeElements = () => {
@@ -378,6 +469,9 @@ export default function (playerInstance) {
         progressContainer.classList.remove('fluid_chapters_on');
         progressContainer.style.removeProperty('--fluid-chapters-mask');
         progressContainer.style.removeProperty('--fluid-chapters-played');
+        stopResizeObserver();
+        state.drawnGaps = null;
+        state.drawnWidth = null;
 
         if (state.elements) {
             [state.elements.holder, state.elements.title].forEach((element) => {
@@ -490,6 +584,7 @@ export default function (playerInstance) {
 
         const { progressContainer, progressCurrent } = playerInstance.domRef.controls;
 
+        layoutGaps();
         progressContainer.classList.remove('fluid_chapters_on');
         progressContainer.style.setProperty('--fluid-chapters-played', getComputedStyle(progressCurrent).backgroundColor);
         progressContainer.style.setProperty('--fluid-chapters-mask', buildMask());
@@ -634,6 +729,8 @@ export default function (playerInstance) {
             return;
         }
 
+        layoutGaps();
+
         const offsetX = playerInstance.getEventOffsetX(event, progressContainer);
         const chapter = findChapter(state.duration * offsetX / totalWidth);
 
@@ -753,7 +850,14 @@ export default function (playerInstance) {
         listen(progressContainer, 'touchend', onTouchEnd, { passive: true });
         listen(progressContainer, 'touchcancel', onTouchEnd, { passive: true });
 
+        if (typeof window.ResizeObserver !== 'function') {
+            listen(window, 'resize', layoutGaps);
+            listen(document, 'fullscreenchange', layoutGaps);
+            listen(document, 'webkitfullscreenchange', layoutGaps);
+        }
+
         playerInstance.destructors.push(() => {
+            stopResizeObserver();
             state.loadToken++;
             state.listeners.forEach(remove => remove());
             state.listeners = [];
