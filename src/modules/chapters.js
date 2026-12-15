@@ -201,6 +201,8 @@ export default function (playerInstance) {
         // The gaps drawn (elements and mask), and the bar width they were thinned for
         drawnGaps: null,
         drawnWidth: null,
+        // Whether the thinning was logged for the elements drawn: once, not on every redraw while a window is resized
+        thinningLogged: false,
         resizeObserver: null,
         duration: 0,
         loadToken: 0,
@@ -420,9 +422,11 @@ export default function (playerInstance) {
             progressContainer.style.setProperty('--fluid-chapters-mask', buildMask());
         }
 
-        if (drawn.length < state.gaps.length) {
+        if (drawn.length < state.gaps.length && !state.thinningLogged) {
+            state.thinningLogged = true;
             debug(`${drawn.length} of ${state.gaps.length} chapter gaps drawn: the others are under ` +
-                `${MIN_GAP_SPACING_PX} px from the previous one on a ${Math.round(width)} px bar`);
+                `${MIN_GAP_SPACING_PX} px from the previous one on a ${Math.round(width)} px bar ` +
+                '(redraws at other widths are not logged)');
         }
     };
 
@@ -445,6 +449,7 @@ export default function (playerInstance) {
         state.elements = { holder, title };
         state.drawnGaps = null;
         state.drawnWidth = null;
+        state.thinningLogged = false;
         layoutGaps();
 
         // Redrawn when the bar's width changes (window resize, fullscreen, theater, mini player, rotation). Without

@@ -299,6 +299,8 @@ test.describe('chapters on the progress bar', () => {
 
             expect(await getChapters(page)).toHaveLength(500);
             expect(opened.errors).toEqual([]);
+            // The thinning is logged once, not on every redraw while the window is resized
+            expect(opened.consoleLines.filter(line => line.includes('chapter gaps drawn'))).toHaveLength(1);
         });
 
         test('without ResizeObserver, the gaps follow theater mode and the mini player', async ({ page }) => {
