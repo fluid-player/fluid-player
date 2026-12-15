@@ -150,7 +150,7 @@ const cueTitle = (cue) => {
     return collect(cue.tree).replace(/\s+/g, ' ').trim();
 };
 
-const WEBVTT_SIGNATURE = /^﻿?WEBVTT(?:[ \t][^\r\n]*)?(?:\r\n|\r|\n|$)/;
+const WEBVTT_SIGNATURE = /^\uFEFF?WEBVTT(?:[ \t][^\r\n]*)?(?:\r\n|\r|\n|$)/;
 
 const copyChapter = chapter => chapter ? {
     index: chapter.index,
