@@ -158,12 +158,8 @@
             chapters: { file: FILE },
             timelinePreview: { file: '/static/thumbnails.vtt', type: 'VTT' }
         },
-        // 50000 chapters 2 ms apart, no end times: only the first 500 are drawn
-        'many-list': {
-            chapters: {
-                list: Array.from({ length: 50000 }, function (_, i) { return { startTime: i * 0.002, title: 'Chapter ' + i }; })
-            }
-        },
+        // 50000 chapters 2 ms apart, no end times: only the first 500 are drawn. The list is built below, only for this case
+        'many-list': { chapters: { list: [] } },
         'formats-bom-crlf': { chapters: { file: '/static/e2e/chapters_formats_bom_crlf.vtt' } },
         'formats-hours': { chapters: { file: '/static/e2e/chapters_formats_hours_ids_notes.vtt' } },
         'formats-multiline': { chapters: { file: '/static/e2e/chapters_formats_multiline.vtt' } },
@@ -193,6 +189,9 @@
 
     var caseName = new URLSearchParams(location.search).get('case') || 'file';
     var selected = cases[caseName];
+    if (caseName === 'many-list') {
+        selected.chapters.list = Array.from({ length: 50000 }, function (_, i) { return { startTime: i * 0.002, title: 'Chapter ' + i }; });
+    }
 
     var layoutControls = {};
     if (selected.chapters !== undefined) {
