@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fluid Player test banner</title>
+<!-- Ad banner image in the test media design system (DESIGN.md). Sized by the viewport, laid out for wide banners (480×90, 728×90).
+     Query: ?title=…&subtitle=…&cta=…&bubbles=1 -->
+<style>
+    @font-face { font-family: "Open Sans"; src: url(fonts/OpenSans-latin.woff2) format("woff2"); font-weight: 300 800; font-display: block; }
+
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    .banner {
+        position: relative; width: 100vw; height: 100vh; overflow: hidden; box-sizing: border-box;
+        display: flex; align-items: center; gap: 14vh; padding: 0 20vh;
+        font-family: "Open Sans", sans-serif; color: #fff;
+        background: linear-gradient(165deg, #b3470f 0%, #d9691c 45%, #f2913a 100%);
+        box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25);
+    }
+
+    /* Option B: a few still blobs, far and mid layer colours */
+    .blob { position: absolute; display: none; aspect-ratio: 1.1; border-radius: 42% 58% 63% 37% / 45% 38% 62% 55%; }
+    .bubbles .blob { display: block; }
+    .blob-1 { right: -6vh; top: -60vh; width: 190vh; background: linear-gradient(150deg, #b9500f, #d4701f); opacity: .9; rotate: 9deg; }
+    .blob-2 { left: 38%; top: 55vh; width: 80vh; background: linear-gradient(135deg, #e8863a, #f6b26b); opacity: .6; rotate: -5deg; }
+    .blob-3 { right: 26%; top: 10vh; width: 16vh; background: linear-gradient(140deg, #fbc98c, #e98a35); box-shadow: 0 4px 12px rgba(90, 40, 8, .22); }
+
+    .badge {
+        position: relative; flex: none; padding: 3vh 9vh; border-radius: 999px; background: #fff; color: #a3420c;
+        font-size: 13vh; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .copy { position: relative; flex: 1; min-width: 0; text-shadow: 0 1px 10px rgba(90, 40, 8, .35); }
+    .copy h1 { margin: 0; font-size: 27vh; font-weight: 700; line-height: 1.08; letter-spacing: -.03em; white-space: nowrap; }
+    .copy p { margin: 3vh 0 0; font-size: 13.5vh; font-weight: 400; line-height: 1.4; color: rgb(255 255 255 / .9); white-space: nowrap; }
+    .cta {
+        position: relative; flex: none; padding: 10vh 18vh; border-radius: 999px; background: #fff; color: #a3420c;
+        font-size: 15vh; font-weight: 600; box-shadow: 0 4px 14px rgba(90, 40, 8, .25);
+    }
+</style>
+</head>
+<body>
+<div class="banner">
+    <span class="blob blob-1"></span><span class="blob blob-2"></span><span class="blob blob-3"></span>
+    <span class="badge">Ad</span>
+    <div class="copy">
+        <h1 id="title">Sample banner</h1>
+        <p id="subtitle">Fluid Player test ad</p>
+    </div>
+    <span class="cta" id="cta">Learn more</span>
+</div>
+<script>
+    const q = new URLSearchParams(location.search);
+    for (const id of ['title', 'subtitle', 'cta']) if (q.has(id)) document.getElementById(id).textContent = q.get(id);
+    if (q.get('bubbles') === '1') document.querySelector('.banner').classList.add('bubbles');
+</script>
+</body>
+</html>
