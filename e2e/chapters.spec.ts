@@ -138,8 +138,15 @@ async function expectCapped(page: Page, opened: Opened) {
     expect(opened.consoleLines.some(line => line.includes('only the first 500 are drawn'))).toBe(true);
     expect(opened.errors).toEqual([]);
 
-    await seekPaused(page, 0.5);
-    expect((await getCurrentChapter(page)).title).toBe('Chapter 250');
+    // Mid-chapter 250 (0.500 to 0.502); the seek lands within 10 ms, so check against the reached time
+    await seekPaused(page, 0.501);
+    const time = await page.evaluate(() => (document.querySelector('video') as HTMLVideoElement).currentTime);
+    const current = await getCurrentChapter(page);
+    expect(current.startTime).toBeLessThanOrEqual(time);
+    expect(current.endTime).toBeGreaterThan(time);
+    expect(current.title).toBe(`Chapter ${current.index}`);
+    expect(current.index).toBeGreaterThanOrEqual(245);
+    expect(current.index).toBeLessThanOrEqual(255);
     await seekPaused(page, 30);
     expect(await getCurrentChapter(page)).toBeNull();
 }
