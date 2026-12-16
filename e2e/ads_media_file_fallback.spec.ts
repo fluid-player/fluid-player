@@ -1,8 +1,9 @@
 import { test, expect, Page } from '@playwright/test';
 import { waitForVideoToPlay } from './functions/video';
 
-const AD_MP4 = '/static/e2e/ad_fallback.mp4';
-const AD_HLS_PLAYLIST = '/static/e2e/hls/ad_fallback.m3u8';
+const AD_MP4 = '/static/media/ad_5s.mp4';
+const AD_HLS_DIR = '/static/media/ad_stream/';
+const AD_HLS_PLAYLIST = AD_HLS_DIR + 'master.m3u8';
 
 /**
  * Make the browser report that it can't play HLS natively, like Firefox and most desktop browsers.
@@ -25,11 +26,8 @@ async function playAd(page: Page, adCase: string): Promise<string[]> {
     const creativeRequests: string[] = [];
     page.on('request', (req) => {
         const { pathname } = new URL(req.url());
-        if (pathname === AD_MP4 || pathname.startsWith('/static/e2e/hls/')) {
-            // The content video is the same file with a ?content query, only count the ad's own requests
-            if (!req.url().endsWith('?content')) {
-                creativeRequests.push(pathname);
-            }
+        if (pathname === AD_MP4 || pathname.startsWith(AD_HLS_DIR)) {
+            creativeRequests.push(pathname);
         }
     });
 

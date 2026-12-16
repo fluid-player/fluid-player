@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fluid Player test media scene</title>
+<!-- Background copied from the fluidplayer.com home hero (see DESIGN.md). Open it in a browser for a live preview;
+     generate.js pauses the animations and steps them frame by frame. Query: ?title=…&subtitle=…&variant=ad&duration=…&label=…&vr=1 -->
+<style>
+    @font-face { font-family: "Open Sans"; src: url(fonts/OpenSans-latin.woff2) format("woff2"); font-weight: 300 800; font-display: block; }
+
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #175f99; }
+    .stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+
+    /* Bubble layers, back to front */
+    .hero-layer { position: absolute; top: -35%; bottom: -35%; left: 0; right: 0; }
+    .hero-layer span {
+        position: absolute;
+        animation: hero-morph var(--t, 27s) ease-in-out var(--d, 0s) infinite alternate,
+                   hero-wander-x calc(var(--t, 27s) * 7.65) ease-in-out var(--d, 0s) infinite,
+                   hero-wander-y calc(var(--t, 27s) * 9.68) ease-in-out var(--d, 0s) infinite;
+    }
+    .hero-layer span:nth-child(2) { --d: -3s; }
+    .hero-layer span:nth-child(3) { --d: -7s; }
+    .hero-layer span:nth-child(4) { --d: -5s; }
+    .hero-layer span:nth-child(5) { --d: -2s; }
+    .hero-layer span:nth-child(6) { --d: -6s; }
+    .hero-layer span:nth-child(7) { --d: -4s; }
+
+    .hero-layer-base { background: linear-gradient(165deg, #175f99 0%, #2f86c4 45%, #49aee6 100%); }
+
+    .hero-layer-far span { aspect-ratio: 1.1; opacity: .9; --drift: 15.75%; --t: 37.12s; background: linear-gradient(150deg, #1c679f, #2b85c2); }
+    .hero-layer-far span:nth-child(1) { left: -8%; top: 16%; width: clamp(260px, 42vw, 720px); }
+    .hero-layer-far span:nth-child(2) { right: -12%; top: 30%; width: clamp(240px, 40vw, 660px); --t: 43.88s; }
+    .hero-layer-far span:nth-child(3) { left: 36%; top: 60%; width: clamp(200px, 30vw, 520px); --t: 32.06s; }
+
+    .hero-layer-mid span { aspect-ratio: 1.15; opacity: .75; --drift: 27%; --t: 27s; background: linear-gradient(135deg, #3f97d3, #74b9e6); box-shadow: 0 20px 60px rgba(8, 50, 90, .25); }
+    .hero-layer-mid span:nth-child(1) { right: 6%; top: 22%; width: clamp(110px, 16vw, 260px); }
+    .hero-layer-mid span:nth-child(2) { left: 3%; top: 58%; width: clamp(90px, 13vw, 210px); --t: 21.94s; }
+    .hero-layer-mid span:nth-child(3) { left: 52%; top: 25%; width: clamp(70px, 9vw, 150px); --t: 30.38s; }
+    .hero-layer-mid span:nth-child(4) { right: 22%; top: 66%; width: clamp(120px, 18vw, 300px); --t: 35.44s; }
+
+    .hero-goo { position: absolute; aspect-ratio: 1; filter: url(#hero-goo); }
+    .hero-goo-1 { right: -3%; top: 20%; width: clamp(364px, 45vw, 728px); }
+    .hero-goo-2 { left: -14%; top: 46%; width: clamp(312px, 36vw, 585px); }
+    .hero-goo i { position: absolute; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(140deg, #9beaff, #22baed); }
+    .hero-goo i:nth-child(1) { left: 39%; top: 39%; width: 22%; animation: hero-goo-a 171.1s ease-in-out infinite; }
+    .hero-goo i:nth-child(2) { left: 41.77%; top: 41.77%; width: 16.46%; animation: hero-goo-b 131.6s ease-in-out infinite; }
+    .hero-goo i:nth-child(3) { left: 43.42%; top: 43.42%; width: 13.15%; animation: hero-goo-c 151.4s ease-in-out infinite; }
+    .hero-goo i:nth-child(4) { left: 45.04%; top: 45.04%; width: 9.92%; animation: hero-goo-d 111.9s ease-in-out infinite; }
+    .hero-goo-2 i:nth-child(n) { animation-direction: reverse; animation-delay: -52s; }
+
+    .hero-layer-near span, .hero-layer-front span { aspect-ratio: 1.12; --drift: 63%; --t: 20.25s; background: linear-gradient(140deg, #8cc4ec, #4a9bd6); box-shadow: 0 10px 30px rgba(8, 50, 90, .22); }
+    .hero-layer-near span:nth-child(even), .hero-layer-front span:nth-child(2) { background: linear-gradient(140deg, #2f8fd0, #17609a); }
+    .hero-layer-near span:nth-child(1) { left: 6%; top: 30%; width: clamp(16px, 2.4vw, 40px); }
+    .hero-layer-near span:nth-child(2) { left: 14%; top: 72%; width: clamp(24px, 3.4vw, 56px); --t: 25.31s; }
+    .hero-layer-near span:nth-child(3) { left: 47%; top: 31%; width: clamp(12px, 1.6vw, 26px); --t: 16.88s; }
+    .hero-layer-near span:nth-child(4) { right: 30%; top: 44%; width: clamp(18px, 2.6vw, 44px); --t: 23.62s; }
+    .hero-layer-near span:nth-child(5) { right: 8%; top: 58%; width: clamp(28px, 4vw, 66px); --t: 18.56s; }
+    .hero-layer-near span:nth-child(6) { right: 17%; top: 27%; width: clamp(10px, 1.4vw, 22px); --t: 15.19s; }
+    .hero-layer-near span:nth-child(7) { left: 60%; top: 72%; width: clamp(20px, 3vw, 48px); --t: 21.94s; }
+
+    .hero-layer-front span { filter: blur(clamp(4px, .7vw, 10px)); opacity: .9; }
+    .hero-layer-front span:nth-child(1) { left: -2%; top: 50%; width: clamp(50px, 8vw, 130px); }
+    .hero-layer-front span:nth-child(2) { right: -1%; top: 36%; width: clamp(40px, 6vw, 100px); --t: 25.31s; }
+    .hero-layer-front span:nth-child(3) { right: 14%; top: 74%; width: clamp(56px, 9vw, 150px); --t: 16.88s; }
+
+    @keyframes hero-morph {
+        0% { border-radius: 42% 58% 63% 37% / 45% 38% 62% 55%; scale: 1 1; rotate: 0deg; }
+        25% { border-radius: 68% 32% 55% 45% / 34% 58% 42% 66%; scale: 1.07 .94; rotate: 9deg; }
+        50% { border-radius: 33% 67% 38% 62% / 62% 30% 70% 38%; scale: .95 1.07; rotate: -5deg; }
+        75% { border-radius: 60% 40% 30% 70% / 44% 68% 32% 56%; scale: 1.06 .95; rotate: 13deg; }
+        100% { border-radius: 36% 64% 52% 48% / 62% 42% 58% 38%; scale: .97 1.04; rotate: 4deg; }
+    }
+    @keyframes hero-wander-x {
+        0%, 100% { translate: 0 0; }
+        14% { translate: calc(var(--drift) * 2) 0; }
+        31% { translate: calc(var(--drift) * -1) 0; }
+        52% { translate: calc(var(--drift) * 2.6) 0; }
+        68% { translate: calc(var(--drift) * -2) 0; }
+        86% { translate: var(--drift) 0; }
+    }
+    @keyframes hero-wander-y {
+        0%, 100% { transform: translateY(0); }
+        18% { transform: translateY(calc(var(--drift) * -1.6)); }
+        39% { transform: translateY(calc(var(--drift) * 1.4)); }
+        57% { transform: translateY(calc(var(--drift) * -2.4)); }
+        76% { transform: translateY(calc(var(--drift) * .6)); }
+        90% { transform: translateY(calc(var(--drift) * -1)); }
+    }
+    @keyframes hero-goo-a { 0%, 100% { translate: 0 0; } 30% { translate: 58.5% -39%; } 60% { translate: -48.8% 29.2%; } 80% { translate: 19.5% 58.5%; } }
+    @keyframes hero-goo-b { 0%, 100% { translate: 175.5% -78%; } 25% { translate: -39% 19.5%; } 55% { translate: -156% 117%; } 80% { translate: 78% 136.5%; } }
+    @keyframes hero-goo-c { 0%, 100% { translate: -214.5% -117%; } 30% { translate: 0 0; } 55% { translate: 234% 78%; } 80% { translate: -78% 175.5%; } }
+    @keyframes hero-goo-d { 0%, 100% { translate: 292.5% 234%; } 25% { translate: 58.5% -39%; } 50% { translate: -292.5% -195%; } 75% { translate: 117% -312%; } }
+
+    /* Ad variant (?variant=ad): same scene in amber, the opposite of the content blue */
+    .ad .hero-layer-base { background: linear-gradient(165deg, #b3470f 0%, #d9691c 45%, #f2913a 100%); }
+    .ad .hero-layer-far span { background: linear-gradient(150deg, #b9500f, #d4701f); }
+    .ad .hero-layer-mid span { background: linear-gradient(135deg, #e8863a, #f6b26b); box-shadow: 0 20px 60px rgba(90, 40, 8, .25); }
+    .ad .hero-goo i { background: linear-gradient(140deg, #ffe39a, #ffae1a); }
+    .ad .hero-layer-near span, .ad .hero-layer-front span { background: linear-gradient(140deg, #fbc98c, #e98a35); box-shadow: 0 10px 30px rgba(90, 40, 8, .22); }
+    .ad .hero-layer-near span:nth-child(even), .ad .hero-layer-front span:nth-child(2) { background: linear-gradient(140deg, #d06a1c, #a3420c); }
+    .ad .copy { text-shadow: 0 2px 24px rgba(90, 40, 8, .4); }
+
+    /* Text, hero type */
+    .copy, .marker, .timecode { font-family: "Open Sans", sans-serif; color: #fff; text-shadow: 0 2px 24px rgba(8, 50, 90, .3); }
+    .ad .copy, .ad .marker { text-shadow: 0 2px 24px rgba(90, 40, 8, .4); }
+    .copy {
+        position: absolute; inset: 0; padding: 0 6vw; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: min(2.5vh, 3vw); text-align: center;
+    }
+    .copy h1 { margin: 0; font-size: min(11vh, 13vw); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; }
+    .copy p { margin: 0; font-size: min(3.9vh, 4.6vw); font-weight: 400; line-height: 1.5; color: rgb(255 255 255 / .9); }
+
+    /* Timecode (?duration=…, plus ?label=… e.g. a quality): top right, clear of the player's controls and ad labels */
+    .timecode {
+        position: absolute; top: 4vmin; right: 4vmin; display: none; padding: .45em .9em; border-radius: 999px;
+        font-size: 3.6vmin; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: none;
+        background: rgba(8, 50, 90, .45);
+    }
+    .ad .timecode { background: rgba(90, 40, 8, .45); }
+
+    /* 360° (?vr=1): direction markers on the equator of the equirectangular frame; the title marks the front */
+    .marker { position: absolute; top: 50%; display: none; translate: -50% -50%; font-size: 7vh; font-weight: 700; letter-spacing: -.03em; }
+    .vr .marker { display: block; }
+</style>
+</head>
+<body>
+<div class="stage">
+    <div class="hero-layer hero-layer-base"></div>
+    <div class="hero-layer hero-layer-far"><span></span><span></span><span></span></div>
+    <div class="hero-layer hero-layer-mid"><span></span><span></span><span></span><span></span></div>
+    <div class="hero-layer hero-layer-goo">
+        <div class="hero-goo hero-goo-1"><i></i><i></i><i></i><i></i></div>
+        <div class="hero-goo hero-goo-2"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="hero-layer hero-layer-near"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="hero-layer hero-layer-front"><span></span><span></span><span></span></div>
+    <svg width="0" height="0" style="position:absolute">
+        <filter id="hero-goo" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
+            <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/>
+        </filter>
+    </svg>
+    <div class="copy">
+        <h1 id="title">Sample video</h1>
+        <p id="subtitle">Fluid Player test media</p>
+    </div>
+    <span class="marker" style="left: 0">180°</span><span class="marker" style="left: 25%">270°</span>
+    <span class="marker" style="left: 75%">90°</span><span class="marker" style="left: 100%">180°</span>
+    <span class="timecode" id="timecode"></span>
+</div>
+<script>
+    const q = new URLSearchParams(location.search);
+    if (q.has('title')) document.getElementById('title').textContent = q.get('title');
+    if (q.has('variant')) document.querySelector('.stage').classList.add(q.get('variant'));
+    if (q.has('subtitle')) document.getElementById('subtitle').textContent = q.get('subtitle');
+    if (q.get('vr') === '1') document.querySelector('.stage').classList.add('vr');
+
+    // The site's bubbles take minutes per cycle; 6x makes the drift visible in short clips (the live preview runs at the same speed)
+    const SPEED = 6;
+    document.getAnimations().forEach(a => { a.playbackRate = SPEED; });
+
+    const duration = Number(q.get('duration'));
+    const label = q.get('label');
+    const timecode = document.getElementById('timecode');
+    const clock = (t, tenths) => {
+        const s = Math.floor(t + 1e-6);
+        return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + (tenths ? '.' + Math.floor(t * 10 + 1e-6) % 10 : '');
+    };
+    const showTime = t => { timecode.textContent = (label ? label + ' · ' : '') + clock(t, true) + ' / ' + clock(duration, false); };
+    if (duration) {
+        timecode.style.display = 'block';
+        showTime(0);
+    }
+
+    // Used by generate.js: freezes the scene at t seconds of the clip
+    window.setTime = t => {
+        document.getAnimations().forEach(a => { a.pause(); a.currentTime = t * SPEED * 1000; });
+        if (duration) showTime(t);
+    };
+</script>
+</body>
+</html>

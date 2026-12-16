@@ -82,7 +82,7 @@
                         </VideoClicks>
                         <MediaFiles>
                             <MediaFile id="1" delivery="progressive" type="video/mp4" bitrate="0" width="1920" height="1080">
-                                <![CDATA[ https://cdn.jsdelivr.net/npm/big-buck-bunny-1080p@0.0.6/video.mp4 ]]>
+                                <![CDATA[ /static/media/ad_15s.mp4 ]]>
                             </MediaFile>
                         </MediaFiles>
                     </Linear>
