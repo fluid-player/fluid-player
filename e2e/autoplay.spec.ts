@@ -204,7 +204,8 @@ test.describe('autoplay next video (FP-323)', () => {
         await nextFeedRequested;
 
         expect(await eventDetail(page, 'autoPlayCountdownStarted')).toEqual({ nextVideoId: 100, nextVideoTitle: 'Feed A video 1', duration: 3 });
-        expect(await eventDetail(page, 'autoPlayCompleted')).toEqual({ nextVideoId: 100 });
+        // Emitted on the next video's 'playing' event, which can land just after the element reports it is playing.
+        await expect.poll(() => eventDetail(page, 'autoPlayCompleted')).toEqual({ nextVideoId: 100 });
         expect(await eventNames(page)).not.toContain('autoPlayCancelled');
         expect(await eventNames(page)).not.toContain('autoPlayPlayNow');
     });
@@ -606,6 +607,8 @@ test.describe('autoplay next video (FP-323)', () => {
         expect(await page.evaluate(() => (window as any).overlaysInserted)).toBe(1);
         expect(await page.evaluate(() => (window as any).announcements)).toHaveLength(1);
         await expectPlaying(page, NEXT_CLIP);
+        await expect.poll(async () => (await eventNames(page)).filter((n) => n === 'autoPlayCompleted')).toHaveLength(1);
+        await page.waitForTimeout(500);
         expect((await eventNames(page)).filter((n) => n === 'autoPlayCompleted')).toHaveLength(1);
     });
 
@@ -626,6 +629,8 @@ test.describe('autoplay next video (FP-323)', () => {
         await expect(grid(page)).toBeVisible();
         // The end state of the original video, as on master.
         expect(await currentSrc(page)).toContain(MAIN_CLIP);
+        // autoPlayCompleted means "the next video starts" (Event API table): nothing started, so it never fires.
+        expect(await eventNames(page)).not.toContain('autoPlayCompleted');
         // A video that never played doesn't refresh the suggested list (AC 2.7: "when the next video starts playing").
         expect(refreshes).toEqual([]);
         // Play replays the original video without errors (the 404s above are the browser's own network log).
@@ -653,6 +658,9 @@ test.describe('autoplay next video (FP-323)', () => {
         await expectOverlayOpen(page);
         await page.waitForFunction(() => (window as any).autoPlayEvents.some((e: { name: string }) => e.name === 'autoPlayCompleted'));
         await expectPlaying(page, NEXT_CLIP, 5000);
+        // Fired once, for the item that started (the third), after it started.
+        expect((await eventNames(page)).filter((n) => n === 'autoPlayCompleted')).toHaveLength(1);
+        expect((await eventDetail(page, 'autoPlayCompleted'))?.nextVideoId).toBe(102);
         expect(refreshes.some((u) => /after_broken_/.test(u))).toBe(false);
         expect(refreshes.some((u) => /autoplay_feed_b\.json/.test(u))).toBe(true);
     });
@@ -687,11 +695,76 @@ test.describe('autoplay next video (FP-323)', () => {
         await expectOverlayOpen(page);
         expect(await shownAtStart(page)).toBe('4');
         expect((await eventDetail(page, 'autoPlayCountdownStarted'))?.duration).toBe(3.5);
-        await page.waitForFunction(() => (window as any).autoPlayEvents.some((e: { name: string }) => e.name === 'autoPlayCompleted'));
-        const time = async (name: string) => (await page.evaluate(() => (window as any).autoPlayEvents)).find((e: Event & { time: number }) => e.name === name).time;
-        const elapsed = (await time('autoPlayCompleted')) - (await time('autoPlayCountdownStarted'));
+        // The countdown ends when the overlay closes (autoPlayCompleted waits for the next video to play).
+        const closedAt = await page.evaluate(() => new Promise<number>((resolve) => {
+            const check = () => (document.querySelector('.fluid_autoplay_overlay') ? requestAnimationFrame(check) : resolve(performance.now()));
+            check();
+        }));
+        const startedAt = (await page.evaluate(() => (window as any).autoPlayEvents)).find((e: Event & { time: number }) => e.name === 'autoPlayCountdownStarted').time;
+        const elapsed = closedAt - startedAt;
         expect(elapsed).toBeGreaterThan(3300);
         expect(elapsed).toBeLessThan(3800);
         expect(messages.some((m) => /countdown/.test(m.text()) && /round/i.test(m.text()))).toBe(false);
+    });
+    test('T33 autoPlayCompleted fires when the next video starts playing, not when the countdown ends (Event API)', async ({ page }) => {
+        await open(page);
+        await page.evaluate(() => {
+            const v = document.querySelector('video') as HTMLVideoElement;
+            (window as any).firstPlayingAfterSwitch = null;
+            v.addEventListener('playing', () => {
+                const w = window as any;
+                if (!w.firstPlayingAfterSwitch && /content_20s/.test(v.currentSrc)) { w.firstPlayingAfterSwitch = performance.now(); }
+            });
+        });
+        await playToEnd(page);
+        await expectOverlayOpen(page);
+        await expectPlaying(page, NEXT_CLIP);
+        await page.waitForFunction(() => (window as any).autoPlayEvents.some((e: { name: string }) => e.name === 'autoPlayCompleted'));
+        const completed = (await events(page)).find((e) => e.name === 'autoPlayCompleted') as Event & { time: number };
+        const playingAt = await page.evaluate(() => (window as any).firstPlayingAfterSwitch);
+        expect(completed.time).toBeGreaterThanOrEqual(playingAt);
+        expect((completed.detail as { nextVideoId: number }).nextVideoId).toBe(100);
+    });
+
+    for (const size of [{ w: 260, h: 146 }, { w: 300, h: 169 }]) {
+        test(`T34 on a ${size.w}x${size.h} player Cancel and Play now stay clear of the control bar and clickable (AC 10.1)`, async ({ page }) => {
+            await open(page, { layoutControls: { autoPlayNextVideo: { countdown: 30 } } });
+            await page.evaluate(([w, h]) => {
+                const wrapper = document.querySelector('.fluid_video_wrapper') as HTMLElement;
+                wrapper.style.width = `${w}px`;
+                wrapper.style.height = `${h}px`;
+            }, [size.w, size.h]);
+            await playToEnd(page);
+            await expectOverlayOpen(page);
+            const layout = await page.evaluate(() => {
+                const bar = document.querySelector('.fluid_controls_container')!.getBoundingClientRect();
+                const overlayBox = document.querySelector('.fluid_autoplay_overlay')!.getBoundingClientRect();
+                return ['.fluid_autoplay_cancel', '.fluid_autoplay_playnow', '.fluid_autoplay_timer'].map((sel) => {
+                    const r = document.querySelector(sel)!.getBoundingClientRect();
+                    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                    return {
+                        sel,
+                        visible: r.width > 0 && r.height > 0,
+                        aboveBar: r.bottom <= bar.top + 1,
+                        insideOverlay: r.top >= overlayBox.top - 1 && r.bottom <= overlayBox.bottom + 1,
+                        onTop: !!hit && !!hit.closest(sel),
+                    };
+                });
+            });
+            for (const item of layout) {
+                expect(item, item.sel).toEqual({ sel: item.sel, visible: true, aboveBar: true, insideOverlay: true, onTop: true });
+            }
+            await page.locator('.fluid_autoplay_playnow').click();
+            await expectPlaying(page, NEXT_CLIP);
+        });
+    }
+
+    test('T35 the overlay thumbnail and buttons have square corners like the player', async ({ page }) => {
+        await open(page, { layoutControls: { autoPlayNextVideo: { countdown: 10 } } });
+        await playToEnd(page);
+        await expectOverlayOpen(page);
+        const radii = await page.evaluate(() => ['.fluid_autoplay_thumb', '.fluid_autoplay_cancel', '.fluid_autoplay_playnow']
+            .map((sel) => getComputedStyle(document.querySelector(sel)!).borderTopLeftRadius));
+        expect(radii).toEqual(['0px', '0px', '0px']);
     });
 });

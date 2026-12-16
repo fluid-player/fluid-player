@@ -88,7 +88,8 @@
     width: 100%;
     max-width: 240px;
     aspect-ratio: 16 / 9;
-    border-radius: var(--fluid-menu-radius, 12px);
+    /* Square, like the player. Corner radii for the player's children are a follow-up (design system). */
+    border-radius: 0;
     overflow: hidden;
     background: var(--fluid-menu-inset-bg, #181818);
 }
@@ -139,7 +140,7 @@
 .fluid_video_wrapper .fluid_autoplay_actions button {
     min-height: var(--fluid-touch-target, 44px);
     padding: 0 20px;
-    border-radius: calc(var(--fluid-touch-target, 44px) / 2);
+    border-radius: 0; /* square, like the player */
     border: 2px solid transparent;
     font-family: inherit;
     font-size: 15px;
@@ -258,6 +259,33 @@
     }
     .fluid_video_wrapper .fluid_autoplay_overlay .fluid_autoplay_actions button {
         width: auto;
+    }
+}
+
+/* Very short players (e.g. 260x146, 300x169: under ~120px left above the control bar): keep only the timer and the
+   two buttons, on one row, so Cancel and Play now never run under the control bar. The overlay keeps its aria-label
+   and the countdown announcement, so the next video is still identified for screen readers. */
+@container fp_autoplay (max-height: 130px) {
+    .fluid_video_wrapper .fluid_autoplay_overlay {
+        padding: 4px;
+    }
+    .fluid_video_wrapper .fluid_autoplay_panel {
+        flex-direction: row;
+        justify-content: center;
+        gap: 8px;
+        max-width: none;
+    }
+    .fluid_video_wrapper .fluid_autoplay_uptitle,
+    .fluid_video_wrapper .fluid_autoplay_title {
+        display: none;
+    }
+    .fluid_video_wrapper .fluid_autoplay_overlay .fluid_autoplay_actions {
+        width: auto;
+        margin-top: 0;
+        gap: 8px;
+    }
+    .fluid_video_wrapper .fluid_autoplay_overlay .fluid_autoplay_actions button {
+        padding: 0 10px;
     }
 }
 

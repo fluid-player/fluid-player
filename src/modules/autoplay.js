@@ -556,8 +556,9 @@ export default function (playerInstance) {
             playerInstance.displaySuggestedVideos();
             return;
         }
-        emit('autoPlayCompleted', { nextVideoId: video.id });
-        transitionTo(video);
+        // autoPlayCompleted means "countdown completes and next video starts" (Event API table): it is emitted once a
+        // next video is actually playing, for the item that played, and never when every candidate failed.
+        transitionTo(video, true);
     };
 
     playerInstance.playAutoPlayNow = () => {
@@ -598,7 +599,7 @@ export default function (playerInstance) {
     // (Scenario 2.7). Each candidate is checked before the player switches to it: a video that fails to load is
     // skipped without touching the player, so it never refreshes the suggested list, and when every candidate fails
     // the original video is still there in its end-of-video state (Scenario 11.1).
-    function transitionTo(video) {
+    function transitionTo(video, reportCompleted = false) {
         if (!video) {
             playerInstance.displaySuggestedVideos();
             return;
@@ -610,10 +611,10 @@ export default function (playerInstance) {
         playerInstance.toggleLoader(true);
         // Until the player switches, the viewer can still press Play on the video that just ended: stay on it.
         playerInstance.domRef.player.addEventListener('play', abandonTransition);
-        attemptPlay(batch, 0, transitionId);
+        attemptPlay(batch, 0, transitionId, reportCompleted);
     }
 
-    function attemptPlay(batch, index, id) {
+    function attemptPlay(batch, index, id, reportCompleted) {
         if (id !== transitionId) {
             return;
         }
@@ -632,16 +633,16 @@ export default function (playerInstance) {
             }
             if (result === 'broken') {
                 // No retry on the same item: move to the next (Scenario 11.1).
-                attemptPlay(batch, index + 1, id);
+                attemptPlay(batch, index + 1, id, reportCompleted);
                 return;
             }
-            switchTo(candidate, () => attemptPlay(batch, index + 1, id));
+            switchTo(candidate, () => attemptPlay(batch, index + 1, id, reportCompleted), reportCompleted);
         });
     }
 
     // Switches the player to the candidate and watches the load. Used when the check passed or could not tell (a
     // stream, or a browser that doesn't preload): if the load still fails, the walk goes on to the next item.
-    function switchTo(candidate, onFailed) {
+    function switchTo(candidate, onFailed, reportCompleted) {
         detachPlayDuringCheck();
         const player = playerInstance.domRef.player;
         let settled = false;
@@ -664,6 +665,9 @@ export default function (playerInstance) {
             cleanup();
             isTransitioning = false;
             stopCandidateCheck();
+            if (reportCompleted) {
+                emit('autoPlayCompleted', { nextVideoId: candidate.id });
+            }
         };
 
         const cleanup = () => {
