@@ -9,7 +9,7 @@
                         <Duration>00:00:00</Duration>
                         <MediaFiles>
                             <MediaFile id="1" delivery="progressive" type="video/x-flv" bitrate="500" width="400" height="300" minBitrate="360" maxBitrate="1080" scalable="1" maintainAspectRatio="1" codec="0">
-                                <![CDATA[ /static/e2e/unplayable.flv ]]>
+                                <![CDATA[ /static/media/broken.mp4 ]]>
                             </MediaFile>
                         </MediaFiles>
                         <VideoClicks>
