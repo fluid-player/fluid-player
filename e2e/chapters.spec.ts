@@ -605,6 +605,36 @@ test.describe('chapters on the progress bar', () => {
         await expect(thumbnail).toHaveCSS('bottom', '14px');
     });
 
+    test('with thumbnails, the thumbnail and its title stay inside the bar at both ends', async ({ page }) => {
+        await openCase(page, 'thumbs');
+        await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.timelinePreviewData.length > 0);
+        const thumbnail = page.locator('.fluid_timeline_preview_container');
+
+        for (const [second, chapterTitle] of [[0.2, 'Intro'], [37.5, 'Part one'], [74.8, 'Credits']] as [number, string][]) {
+            const box = await hoverAt(page, second);
+            await expect(thumbnail).toBeVisible();
+            await expect(title(page)).toHaveText(chapterTitle);
+            const thumbBox = (await thumbnail.boundingBox())!;
+            const titleBox = (await title(page).boundingBox())!;
+            const wrapperBox = (await page.locator(WRAPPER).boundingBox())!;
+            const where = `${second}s`;
+            for (const [name, b] of [['thumbnail', thumbBox], ['title', titleBox]] as const) {
+                expect(b.x, `${name} ${where}`).toBeGreaterThanOrEqual(box.x - 0.5);
+                expect(b.x + b.width, `${name} ${where}`).toBeLessThanOrEqual(box.x + box.width + 0.5);
+                expect(b.x, `${name} ${where}`).toBeGreaterThanOrEqual(wrapperBox.x);
+                expect(b.x + b.width, `${name} ${where}`).toBeLessThanOrEqual(wrapperBox.x + wrapperBox.width);
+            }
+            // The title stays over the thumbnail
+            expect(titleBox.x, where).toBeGreaterThanOrEqual(thumbBox.x - 0.5);
+            expect(titleBox.x + titleBox.width, where).toBeLessThanOrEqual(thumbBox.x + thumbBox.width + 0.5);
+            if (second === 37.5) {
+                // Away from the ends the thumbnail is still centred on the pointer
+                expect(Math.abs(thumbBox.x + thumbBox.width / 2 - (box.x + box.width * second / DURATION)), where)
+                    .toBeLessThanOrEqual(2);
+            }
+        }
+    });
+
     test.describe('touch', () => {
         test.use({ hasTouch: true });
 

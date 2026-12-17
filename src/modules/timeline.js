@@ -147,8 +147,10 @@ export default function (playerInstance, options) {
                 timelinePreviewShadow.style.height = thumbnailCoordinates.h + 'px';
                 timelinePreviewTag.style.background =
                     'url(' + thumbnailCoordinates.image + ') no-repeat scroll -' + thumbnailCoordinates.x + 'px -' + thumbnailCoordinates.y + 'px';
-                timelinePreviewTag.style.left = hoverX - (thumbnailCoordinates.w / 2) + 'px';
                 timelinePreviewTag.style.display = 'block';
+                // Centred on the pointer, kept inside the progress bar at both ends (as the hover time is)
+                const maxLeft = Math.max(0, totalWidth - timelinePreviewTag.offsetWidth);
+                timelinePreviewTag.style.left = Math.max(0, Math.min(hoverX - (thumbnailCoordinates.w / 2), maxLeft)) + 'px';
                 if (!playerInstance.displayOptions.layoutControls.timelinePreview.spriteImage) {
                     timelinePreviewTag.style.backgroundSize = 'contain';
                 }
