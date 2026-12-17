@@ -91,6 +91,27 @@ test.describe('timeline thumbnail preview', () => {
         }
     });
 
+    test('should centre a thumbnail wider than the progress bar on the bar', async ({ page }) => {
+        // A narrow embed: the 200 px thumbnail can't fit inside the bar, so it overflows both sides evenly
+        await page.locator('#fluid_video_wrapper_fluid-player-e2e-case').evaluate((wrapper: HTMLElement) => {
+            wrapper.style.width = '200px';
+        });
+        await expect.poll(async () => (await page.locator('.fluid_controls_progress_container').boundingBox())!.width)
+            .toBeLessThan(180);
+
+        for (const second of [0.5, 15.25, 29.5]) {
+            const box = await hoverAtTime(page, second);
+            await expect(preview(page)).toBeVisible();
+            const previewBox = (await preview(page).boundingBox())!;
+            const where = `${second}s`;
+            expect(previewBox.width, where).toBeGreaterThan(box.width);
+            const overflowLeft = box.x - previewBox.x;
+            const overflowRight = previewBox.x + previewBox.width - (box.x + box.width);
+            expect(overflowLeft, where).toBeGreaterThan(0);
+            expect(Math.abs(overflowLeft - overflowRight), where).toBeLessThanOrEqual(1);
+        }
+    });
+
     test('should hide the thumbnail when the mouse leaves the progress bar', async ({ page }) => {
         await hoverAtTime(page, 10.25);
         await expect(preview(page)).toBeVisible();
