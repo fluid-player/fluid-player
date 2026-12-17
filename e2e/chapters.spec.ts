@@ -1245,6 +1245,62 @@ test.describe('chapters on the progress bar', () => {
             return (window as any).barSamples;
         });
 
+        test('ad pod: hidden during both ads and between them, back on the content', async ({ page }) => {
+            test.slow();
+            // Two 3 s ads in sequence; the second one's media gets its own URL so the switch between them is visible
+            const pod = fs.readFileSync(path.join(__dirname, '../test/static/e2e/vast_ad_pod_linear.xml'), 'utf8')
+                .replace(/(<MediaFile id="pod2"[^>]*>\s*<!\[CDATA\[\s*\/static\/e2e\/video_3s\.webm)/, '$1?pod=2');
+            expect(pod).toContain('video_3s.webm?pod=2');
+            await page.route('**/vast_preroll_routed.xml',
+                route => route.fulfill({ status: 200, contentType: 'application/xml', body: pod }));
+            await openCase(page, 'preroll-routed');
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+
+            await recordBar(page);
+            await page.locator(WRAPPER).click();
+            await page.waitForFunction(() => /video_3s\.webm\?pod=2/.test(document.querySelector('video')!.currentSrc),
+                undefined, { timeout: 20000 });
+            await page.waitForFunction(() => /chapters_75s/.test(document.querySelector('video')!.currentSrc) &&
+                !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd, undefined, { timeout: 20000 });
+            await waitForVideoToPlay(page.locator('video'));
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            const samples = await stopRecordingBar(page);
+
+            const firstAd = samples.filter((s: any) => /video_3s\.webm$/.test(s.src));
+            const secondAd = samples.filter((s: any) => /video_3s\.webm\?pod=2$/.test(s.src));
+            expect(firstAd.length).toBeGreaterThan(5);
+            expect(secondAd.length).toBeGreaterThan(5);
+            // The second ad's source change was seen, with the chapters still hidden
+            expect(secondAd.some((s: any) => s.why === 'loadstart')).toBe(true);
+            const adSamples = samples.filter((s: any) => /video_3s\.webm/.test(s.src));
+            expect(adSamples.filter((s: any) => s.chaptersOn || s.holderVisible)).toEqual([]);
+
+            await page.mouse.move(0, 0);
+            await expectGapsAt(page, [20, 40, 60]);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+            expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
+        });
+
+        test('VPAID linear ad: hidden during the ad, back on the content', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'vpaid-linear');
+            await page.locator(WRAPPER).click();
+            await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.vpaidAdUnit,
+                undefined, { timeout: 15000 });
+            expect(await isPlayingAd(page)).toBe(true);
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapters')).toBeHidden();
+            expect(await getCurrentChapter(page)).toBeNull();
+
+            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
+                undefined, { timeout: 20000 });
+            await waitForVideoToPlay(page.locator('video'));
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            await page.mouse.move(0, 0);
+            await expectGapsAt(page, [20, 40, 60]);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+        });
+
         test('a non-linear VPAID ad that switches to linear: hidden from the switch, back on the content', async ({ page }) => {
             test.slow();
             await openCase(page, 'vpaid-nonlinear');
