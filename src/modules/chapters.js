@@ -720,6 +720,11 @@ export default function (playerInstance) {
         return copyChapter(findChapter(playerInstance.domRef.player.currentTime));
     };
 
+    /**
+     * Places the title from the thumbnail's or the hover time's position on the same mousemove, and may move the hover
+     * time. Works because their listeners (setupThumbnailPreview, createTimePositionPreview) are added before ours:
+     * initChapters() must stay after them in fluidplayer.js.
+     */
     const showTitleAt = (event, isTouch) => {
         const { progressContainer } = playerInstance.domRef.controls;
 

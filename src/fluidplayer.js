@@ -2090,6 +2090,8 @@ const fluidPlayerClass = function () {
 
         self.createTimePositionPreview();
 
+        // After the two above: the chapter title is placed from the thumbnail and hover time on the same mousemove,
+        // and moves the hover time, so its listener must run after theirs (listeners run in the order they're added)
         self.initChapters();
 
         self.posterImage();
