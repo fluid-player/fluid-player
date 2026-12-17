@@ -44,7 +44,10 @@
     Ads and modes: <a href="?case=preroll">preroll</a> |
     <a href="?case=preroll-routed">preroll-routed</a> (the spec answers the VAST request) |
     <a href="?case=preroll-empty">preroll-empty</a> | <a href="?case=midroll-30">midroll-30</a> |
-    <a href="?case=postroll">postroll</a> | <a href="?case=nonlinear">nonlinear</a> | <a href="?case=vr">vr</a>
+    <a href="?case=postroll">postroll</a> | <a href="?case=nonlinear">nonlinear</a> |
+    <a href="?case=vpaid-linear">vpaid-linear</a> |
+    <a href="?case=vpaid-nonlinear">vpaid-nonlinear</a> (its "Linear" overlay button switches it to linear) |
+    <a href="?case=vr">vr</a>
 </p>
 
 <video id="fluid-player-e2e-case">
@@ -187,6 +190,13 @@
         'midroll-30': { chapters: { file: FILE }, adList: [{ roll: 'midRoll', vastTag: AD, timer: 30 }] },
         'postroll': { chapters: { file: FILE }, adList: [{ roll: 'postRoll', vastTag: AD }] },
         'nonlinear': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_nonlinear_e2e.xml' }] },
+        'vpaid-linear': { chapters: { file: FILE }, allowVPAID: true, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vpaid_lifecycle.xml' }] },
+        // A non-linear VPAID ad that can switch itself to linear and play a 3 s video in the player
+        'vpaid-nonlinear': {
+            chapters: { file: FILE },
+            allowVPAID: true,
+            adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vast_vpaid_nonlinear_to_linear.xml' }]
+        },
         'vr': { chapters: { file: FILE }, showCardBoardView: true }
     };
 
@@ -219,6 +229,9 @@
     var options = { debug: true, layoutControls: layoutControls };
     if (selected.adList) {
         options.vastOptions = { adList: selected.adList };
+        if (selected.allowVPAID) {
+            options.vastOptions.allowVPAID = true;
+        }
     }
 
     var video = document.getElementById('fluid-player-e2e-case');

@@ -1205,6 +1205,103 @@ test.describe('chapters on the progress bar', () => {
             await expectGapsAt(page, [20, 40, 60]);
             expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
         });
+
+        // Records the bar on every frame and on each media source change, until stopped
+        const recordBar = (page: Page) => page.evaluate(() => {
+            const w = window as any;
+            const bar = document.querySelector('.fluid_controls_progress_container') as HTMLElement;
+            const video = document.querySelector('video') as HTMLVideoElement;
+            w.barSamples = [];
+            w.recordBar = true;
+            const sample = (why: string) => {
+                const internals = w.fluidPlayerDebug[0].internals;
+                const holder = bar.querySelector('.fluid_chapters') as HTMLElement;
+                const vpaid = internals.vpaidAdUnit;
+                w.barSamples.push({
+                    why,
+                    src: video.currentSrc.replace(location.origin, ''),
+                    ad: internals.isCurrentlyPlayingAd,
+                    vpaidLinear: !!(vpaid && vpaid.getAdLinear()),
+                    chaptersOn: bar.classList.contains('fluid_chapters_on'),
+                    holderVisible: getComputedStyle(holder).display !== 'none',
+                });
+            };
+            const frame = () => {
+                if (w.recordBar) {
+                    sample('frame');
+                    requestAnimationFrame(frame);
+                }
+            };
+            ['loadstart', 'loadedmetadata', 'playing'].forEach(name => video.addEventListener(name, () => {
+                if (w.recordBar) {
+                    sample(name);
+                }
+            }));
+            requestAnimationFrame(frame);
+        });
+
+        const stopRecordingBar = (page: Page) => page.evaluate(() => {
+            (window as any).recordBar = false;
+            return (window as any).barSamples;
+        });
+
+        test('a non-linear VPAID ad that switches to linear: hidden from the switch, back on the content', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'vpaid-nonlinear');
+            await page.route('http://www.example.com/**', route => route.abort());
+            await startPlayback(page);
+            await page.waitForFunction(() => {
+                const internals = (window as any).fluidPlayerDebug[0].internals;
+                return internals.vpaidAdUnit && internals.domRef.wrapper.querySelector('.fluid_vpaidNonLinear_ad') &&
+                    internals.domRef.player.currentTime > 0.5;
+            }, undefined, { timeout: 20000 });
+
+            // Non-linear: the content plays with its chapters
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            await expectGapsAt(page, [20, 40, 60]);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+
+            await recordBar(page);
+            // The creative turns itself linear (AdLinearChange) and plays its own 3 s video in the player
+            await page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.vpaidAdUnit.linearButtonClick_());
+            expect(await isPlayingAd(page)).toBe(true);
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapters')).toBeHidden();
+            expect(await getCurrentChapter(page)).toBeNull();
+            // The played bar shows the ad colour, not the content's painted over it
+            const adColour = await page.evaluate(() => {
+                const current = document.querySelector('.fluid_controls_currentprogress') as HTMLElement;
+                return {
+                    inline: current.style.backgroundColor,
+                    computed: getComputedStyle(current).backgroundColor,
+                    before: getComputedStyle(current, '::before').content,
+                };
+            });
+            expect(adColour.inline).not.toBe('');
+            expect(adColour.computed).toBe(adColour.inline);
+            expect(adColour.before).toBe('none');
+
+            await hoverAt(page, 50);
+            await page.waitForTimeout(200);
+            await expect(title(page)).toBeHidden();
+
+            // The ad's video ends, AdStopped, the content resumes with its chapters
+            await page.waitForFunction(() => /chapters_75s/.test(document.querySelector('video')!.currentSrc) &&
+                !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd, undefined, { timeout: 20000 });
+            await waitForVideoToPlay(page.locator('video'));
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            const samples = await stopRecordingBar(page);
+            const linearSamples = samples.filter((s: any) => s.vpaidLinear || /video_3s\.webm/.test(s.src));
+            expect(linearSamples.length).toBeGreaterThan(5);
+            expect(linearSamples.filter((s: any) => s.chaptersOn || s.holderVisible)).toEqual([]);
+
+            await page.mouse.move(0, 0);
+            await expectGapsAt(page, [20, 40, 60]);
+            await hoverAt(page, 50);
+            await expect(title(page)).toHaveText('Part two');
+            expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
+            expect(await eventTitles(page)).toEqual(['Intro']);
+        });
     });
 
     test('a non-linear ad keeps the chapters', async ({ page }) => {
