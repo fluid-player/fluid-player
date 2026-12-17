@@ -1254,6 +1254,7 @@ test.describe('chapters on the progress bar', () => {
                     vpaidLinear: !!(vpaid && vpaid.getAdLinear()),
                     chaptersOn: bar.classList.contains('fluid_chapters_on'),
                     holderVisible: getComputedStyle(holder).display !== 'none',
+                    currentChapter: w.fluidPlayerDebug[0].instance.getCurrentChapter(),
                 });
             };
             const frame = () => {
@@ -1314,21 +1315,30 @@ test.describe('chapters on the progress bar', () => {
         test('VPAID linear ad: hidden during the ad, back on the content', async ({ page }) => {
             test.slow();
             await openCase(page, 'vpaid-linear');
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+
+            // Sampled on every frame from the click, so a brief flash during the ~1.5 s creative is caught, and
+            // nothing depends on reaching a one-shot check before the ad ends
+            await recordBar(page);
             await page.locator(WRAPPER).click();
             await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.vpaidAdUnit,
                 undefined, { timeout: 15000 });
-            expect(await isPlayingAd(page)).toBe(true);
-            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
-            await expect(page.locator('.fluid_chapters')).toBeHidden();
-            expect(await getCurrentChapter(page)).toBeNull();
-
-            await page.waitForFunction(() => !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
-                undefined, { timeout: 20000 });
+            await page.waitForFunction(() => /chapters_75s/.test(document.querySelector('video')!.currentSrc) &&
+                !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd, undefined, { timeout: 20000 });
             await waitForVideoToPlay(page.locator('video'));
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            const samples = await stopRecordingBar(page);
+
+            const adSamples = samples.filter((s: any) => s.ad || s.vpaidLinear);
+            expect(adSamples.filter((s: any) => s.vpaidLinear).length).toBeGreaterThan(5);
+            expect(adSamples.filter((s: any) => s.chaptersOn || s.holderVisible || s.currentChapter !== null)).toEqual([]);
+            // The ad ended and the content took over while recording
+            expect(samples[samples.length - 1].ad).toBe(false);
+
             await page.mouse.move(0, 0);
             await expectGapsAt(page, [20, 40, 60]);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+            expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
         });
 
         test('a non-linear VPAID ad that switches to linear: hidden from the switch, back on the content', async ({ page }) => {
