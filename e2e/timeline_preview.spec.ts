@@ -66,6 +66,52 @@ test.describe('timeline thumbnail preview', () => {
         expect(Math.abs(centerX - (box.x + box.width * (10.25 / 30)))).toBeLessThanOrEqual(2);
     });
 
+    test('should keep the thumbnail inside the progress bar at both ends', async ({ page }) => {
+        const wrapper = page.locator('#fluid_video_wrapper_fluid-player-e2e-case');
+
+        for (const second of [0.1, 15.25, 29.9]) {
+            const box = await hoverAtTime(page, second);
+            await expect(preview(page)).toBeVisible();
+            const previewBox = (await preview(page).boundingBox())!;
+            const wrapperBox = (await wrapper.boundingBox())!;
+            const where = `${second}s`;
+            expect(previewBox.x, where).toBeGreaterThanOrEqual(box.x - 0.5);
+            expect(previewBox.x + previewBox.width, where).toBeLessThanOrEqual(box.x + box.width + 0.5);
+            expect(previewBox.x, where).toBeGreaterThanOrEqual(wrapperBox.x);
+            expect(previewBox.x + previewBox.width, where).toBeLessThanOrEqual(wrapperBox.x + wrapperBox.width);
+            if (second === 0.1) {
+                expect(Math.abs(previewBox.x - box.x), where).toBeLessThanOrEqual(1);
+            } else if (second === 29.9) {
+                expect(Math.abs(previewBox.x + previewBox.width - (box.x + box.width)), where).toBeLessThanOrEqual(1);
+            } else {
+                // Away from the ends it is still centred on the pointer
+                const centerX = previewBox.x + previewBox.width / 2;
+                expect(Math.abs(centerX - (box.x + box.width * (second / 30))), where).toBeLessThanOrEqual(2);
+            }
+        }
+    });
+
+    test('should centre a thumbnail wider than the progress bar on the bar', async ({ page }) => {
+        // A narrow embed: the 200 px thumbnail can't fit inside the bar, so it overflows both sides evenly
+        await page.locator('#fluid_video_wrapper_fluid-player-e2e-case').evaluate((wrapper: HTMLElement) => {
+            wrapper.style.width = '200px';
+        });
+        await expect.poll(async () => (await page.locator('.fluid_controls_progress_container').boundingBox())!.width)
+            .toBeLessThan(180);
+
+        for (const second of [0.5, 15.25, 29.5]) {
+            const box = await hoverAtTime(page, second);
+            await expect(preview(page)).toBeVisible();
+            const previewBox = (await preview(page).boundingBox())!;
+            const where = `${second}s`;
+            expect(previewBox.width, where).toBeGreaterThan(box.width);
+            const overflowLeft = box.x - previewBox.x;
+            const overflowRight = previewBox.x + previewBox.width - (box.x + box.width);
+            expect(overflowLeft, where).toBeGreaterThan(0);
+            expect(Math.abs(overflowLeft - overflowRight), where).toBeLessThanOrEqual(1);
+        }
+    });
+
     test('should hide the thumbnail when the mouse leaves the progress bar', async ({ page }) => {
         await hoverAtTime(page, 10.25);
         await expect(preview(page)).toBeVisible();

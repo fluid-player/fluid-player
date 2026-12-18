@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <meta content="ie=edge" http-equiv="X-UA-Compatible">
+    <title>Chapters on the progress bar</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+<p>
+    Data: <a href="?case=none">none</a> | <a href="?case=file">file</a> | <a href="?case=list">list</a> | <a href="?case=both">both</a> |
+    <a href="?case=color">color</a> | <a href="?case=no-end">no-end</a> |
+    <a href="?case=out-of-order">out-of-order</a> | <a href="?case=invalid">invalid</a> |
+    <a href="?case=clamp">clamp</a> | <a href="?case=negative">negative</a> |
+    <a href="?case=overlap-a">overlap-a</a> | <a href="?case=overlap-b">overlap-b</a> |
+    <a href="?case=overlap-c">overlap-c</a> | <a href="?case=overlap-d">overlap-d</a> |
+    <a href="?case=starts-at-10">starts-at-10</a> | <a href="?case=html">html</a> |
+    <a href="?case=html-file">html-file</a> | <a href="?case=long-title">long-title</a> | <a href="?case=thumbs">thumbs</a> |
+    <a href="?case=many-list">many-list</a> | <a href="?case=dense-list">dense-list</a>
+</p>
+<p>
+    Formats: <a href="?case=formats-bom-crlf">formats-bom-crlf</a> |
+    <a href="?case=formats-hours">formats-hours</a> | <a href="?case=formats-multiline">formats-multiline</a>
+</p>
+<p>
+    Errors: <a href="?case=404">404</a> | <a href="?case=no-header">no-header</a> |
+    <a href="?case=no-cues">no-cues</a> | <a href="?case=empty-list">empty-list</a> |
+    <a href="?case=all-invalid">all-invalid</a> | <a href="?case=malformed-true">malformed-true</a> |
+    <a href="?case=malformed-list-string">malformed-list-string</a> |
+    <a href="?case=malformed-empty">malformed-empty</a> | <a href="?case=malformed-file-empty">malformed-file-empty</a> |
+    <a href="?case=routed">routed</a> (the spec answers the request) |
+    <a href="?case=cross-origin">cross-origin</a> (the spec answers the request) |
+    <a href="?case=cors-blocked">cors-blocked</a> (open the page on localhost)
+</p>
+<p>
+    Ads and modes: <a href="?case=preroll">preroll</a> |
+    <a href="?case=preroll-routed">preroll-routed</a> (the spec answers the VAST request) |
+    <a href="?case=preroll-empty">preroll-empty</a> | <a href="?case=midroll-30">midroll-30</a> |
+    <a href="?case=postroll">postroll</a> | <a href="?case=nonlinear">nonlinear</a> | <a href="?case=vr">vr</a> |
+    <a href="?case=vpaid-linear">vpaid-linear</a> | <a href="?case=vpaid-nonlinear">vpaid-nonlinear</a>
+</p>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/e2e/chapters_75s.webm" title="main" type="video/webm"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    var CHAPTERS = [
+        { startTime: 0, endTime: 20, title: 'Intro' },
+        { startTime: 20, endTime: 40, title: 'Part one' },
+        { startTime: 40, endTime: 60, title: 'Part two' },
+        { startTime: 60, endTime: 75, title: 'Credits' }
+    ];
+    var FILE = '/static/e2e/chapters.vtt';
+    var AD = '/static/e2e/vast_error_playable.xml'; // 3 s linear ad
+
+    var cases = {
+        'none': {},
+        'file': { chapters: { file: FILE } },
+        'list': { chapters: { list: CHAPTERS } },
+        'both': {
+            chapters: {
+                file: FILE,
+                list: [
+                    { startTime: 0, title: 'L1' },
+                    { startTime: 20, title: 'L2' },
+                    { startTime: 40, title: 'L3' },
+                    { startTime: 60, title: 'L4' }
+                ]
+            }
+        },
+        'color': { chapters: { file: FILE }, primaryColor: '#e91e63' },
+        'no-end': {
+            chapters: {
+                list: [
+                    { startTime: 0, title: 'Intro' },
+                    { startTime: 20, title: 'Part one' },
+                    { startTime: 40, endTime: 50, title: 'Part two' },
+                    { startTime: 60, title: 'Credits' }
+                ]
+            }
+        },
+        'out-of-order': { chapters: { list: [CHAPTERS[3], CHAPTERS[0], CHAPTERS[2], CHAPTERS[1]] } },
+        'invalid': {
+            chapters: {
+                list: CHAPTERS.concat([
+                    { endTime: 10, title: 'No start' },
+                    { startTime: 'abc', title: 'Text start' },
+                    { startTime: '20', title: 'Numeric string start' },
+                    { startTime: NaN, title: 'NaN start' },
+                    { startTime: 5 },
+                    { startTime: 5, title: '' },
+                    { startTime: 5, title: '   ' },
+                    { startTime: 30, endTime: 10, title: 'End before start' },
+                    null,
+                    'Not an object'
+                ])
+            }
+        },
+        'clamp': {
+            chapters: {
+                list: [
+                    CHAPTERS[0], CHAPTERS[1], CHAPTERS[2],
+                    { startTime: 60, endTime: 90, title: 'Credits' },
+                    { startTime: 75, title: 'At end' },
+                    { startTime: 90, title: 'After' }
+                ]
+            }
+        },
+        'negative': {
+            chapters: {
+                list: [
+                    { startTime: -5, endTime: 20, title: 'Intro' },
+                    CHAPTERS[1], CHAPTERS[2], CHAPTERS[3]
+                ]
+            }
+        },
+        'overlap-a': { chapters: { list: [{ startTime: 0, endTime: 30, title: 'A' }, { startTime: 20, endTime: 50, title: 'B' }] } },
+        'overlap-b': { chapters: { list: [{ startTime: 0, endTime: 40, title: 'A' }, { startTime: 10, endTime: 30, title: 'B' }] } },
+        'overlap-c': { chapters: { list: [{ startTime: 20, endTime: 30, title: 'A' }, { startTime: 20, endTime: 50, title: 'B' }] } },
+        'overlap-d': { chapters: { list: [{ startTime: 20, endTime: 50, title: 'A' }, { startTime: 20, endTime: 30, title: 'B' }] } },
+        'starts-at-10': {
+            chapters: {
+                list: [
+                    { startTime: 10, title: 'Intro' },
+                    CHAPTERS[1], CHAPTERS[2], CHAPTERS[3]
+                ]
+            }
+        },
+        'html': {
+            chapters: {
+                list: [
+                    CHAPTERS[0],
+                    { startTime: 20, endTime: 40, title: '<b data-marker="1">Part one</b>' },
+                    CHAPTERS[2], CHAPTERS[3]
+                ]
+            }
+        },
+        'html-file': { chapters: { file: '/static/e2e/chapters_html.vtt' } },
+        'long-title': {
+            chapters: {
+                list: [
+                    CHAPTERS[0], CHAPTERS[1], CHAPTERS[2],
+                    { startTime: 60, endTime: 75, title: 'Credits and thanks to everyone who helped' }
+                ]
+            }
+        },
+        'thumbs': {
+            chapters: { file: FILE },
+            timelinePreview: { file: '/static/thumbnails.vtt', type: 'VTT' }
+        },
+        // 50000 chapters 2 ms apart, no end times: only the first 500 are drawn. The list is built below, only for this case
+        'many-list': { chapters: { list: [] } },
+        // 500 chapters 0.1 s apart (0 to 50 s), built below: about 1.5 px each on a 1280 px window, so most gaps are
+        // skipped. Fills the page width, so the bar follows window resizes
+        'dense-list': { chapters: { list: [] }, fillToContainer: true },
+        'formats-bom-crlf': { chapters: { file: '/static/e2e/chapters_formats_bom_crlf.vtt' } },
+        'formats-hours': { chapters: { file: '/static/e2e/chapters_formats_hours_ids_notes.vtt' } },
+        'formats-multiline': { chapters: { file: '/static/e2e/chapters_formats_multiline.vtt' } },
+        '404': { chapters: { file: '/static/e2e/chapters_missing.vtt' } },
+        'no-header': { chapters: { file: '/static/e2e/chapters_no_header.vtt' } },
+        'no-cues': { chapters: { file: '/static/e2e/chapters_no_cues.vtt' } },
+        'empty-list': { chapters: { list: [] } },
+        'all-invalid': { chapters: { list: [{ startTime: 'x', title: 'A' }, { startTime: 10, title: '' }] } },
+        'malformed-true': { chapters: true },
+        'malformed-list-string': { chapters: { list: 'x' } },
+        'malformed-empty': { chapters: {} },
+        'malformed-file-empty': { chapters: { file: '' } },
+        // Answered by page.route in the spec (delay, abort, ...)
+        'routed': { chapters: { file: '/static/e2e/chapters_routed.vtt' } },
+        'cross-origin': { chapters: { file: 'http://chapters-cross-origin.test/chapters.vtt' } },
+        // Same server under another host name: another origin, and the dev server sends no CORS headers
+        'cors-blocked': { chapters: { file: location.protocol + '//127.0.0.1:' + location.port + FILE } },
+        'preroll': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: AD }] },
+        // The spec answers this VAST request (held, aborted, ...)
+        'preroll-routed': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vast_preroll_routed.xml' }] },
+        'preroll-empty': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_no_ad.xml' }] },
+        'midroll-30': { chapters: { file: FILE }, adList: [{ roll: 'midRoll', vastTag: AD, timer: 30 }] },
+        'postroll': { chapters: { file: FILE }, adList: [{ roll: 'postRoll', vastTag: AD }] },
+        'nonlinear': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_nonlinear_e2e.xml' }] },
+        'vpaid-linear': { chapters: { file: FILE }, allowVPAID: true, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vpaid_lifecycle.xml' }] },
+        // A non-linear VPAID ad that can switch itself to linear and play a 3 s video in the player
+        'vpaid-nonlinear': {
+            chapters: { file: FILE },
+            allowVPAID: true,
+            adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vast_vpaid_nonlinear_to_linear.xml' }]
+        },
+        'vr': { chapters: { file: FILE }, showCardBoardView: true }
+    };
+
+    var caseName = new URLSearchParams(location.search).get('case') || 'file';
+    var selected = cases[caseName];
+    if (caseName === 'many-list') {
+        selected.chapters.list = Array.from({ length: 50000 }, function (_, i) { return { startTime: i * 0.002, title: 'Chapter ' + i }; });
+    }
+    if (caseName === 'dense-list') {
+        selected.chapters.list = Array.from({ length: 500 }, function (_, i) { return { startTime: i / 10, title: 'Chapter ' + i }; });
+    }
+
+    var layoutControls = {};
+    if (selected.chapters !== undefined) {
+        layoutControls.chapters = selected.chapters;
+    }
+    if (selected.primaryColor) {
+        layoutControls.primaryColor = selected.primaryColor;
+    }
+    if (selected.timelinePreview) {
+        layoutControls.timelinePreview = selected.timelinePreview;
+    }
+    if (selected.showCardBoardView) {
+        layoutControls.showCardBoardView = true;
+    }
+    if (selected.fillToContainer) {
+        layoutControls.fillToContainer = true;
+    }
+
+    var options = { debug: true, layoutControls: layoutControls };
+    if (selected.adList) {
+        options.vastOptions = { adList: selected.adList };
+        if (selected.allowVPAID) {
+            options.vastOptions.allowVPAID = true;
+        }
+    }
+
+    var video = document.getElementById('fluid-player-e2e-case');
+    var instance = fluidPlayer('fluid-player-e2e-case', options);
+
+    // Getters right after fluidPlayer() returns, before anything is loaded
+    var hasChapterApi = typeof instance.getChapters === 'function';
+    window.initialGetters = hasChapterApi
+        ? { chapters: instance.getChapters(), current: instance.getCurrentChapter() }
+        : null;
+
+    window.chapterEvents = [];
+    instance.on('chapterChange', function (event, additionalInfo) {
+        window.chapterEvents.push({
+            chapter: event.detail.chapter,
+            isCustomEvent: event instanceof CustomEvent,
+            mediaSourceType: additionalInfo.mediaSourceType,
+            time: video.currentTime,
+            isAd: window.fluidPlayerDebug[0].internals.isCurrentlyPlayingAd
+        });
+    });
+</script>
+
+</body>
+</html>

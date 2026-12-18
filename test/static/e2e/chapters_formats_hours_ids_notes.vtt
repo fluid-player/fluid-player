@@ -1,0 +1,21 @@
+WEBVTT - chapters with hours, cue identifiers and NOTE blocks
+
+NOTE Chapters for the 75 s e2e video
+
+chapter-1
+00:00:00.000 --> 00:00:20.000
+Intro
+
+chapter-2
+00:00:20.000 --> 00:00:40.000
+Part one
+
+NOTE The next chapter starts at 0:40
+
+chapter-3
+00:00:40.000 --> 00:01:00.000
+Part two
+
+chapter-4
+00:01:00.000 --> 00:01:15.000
+Credits

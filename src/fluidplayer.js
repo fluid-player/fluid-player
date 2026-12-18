@@ -13,6 +13,7 @@ import StreamingModule from './modules/streaming';
 import UtilsModule from './modules/utils';
 import SuggestedVideosModule from './modules/suggestedVideos';
 import MiniPlayerModule from './modules/miniplayer';
+import ChaptersModule from './modules/chapters';
 
 const FP_MODULES = [
     VPAIDModule,
@@ -24,7 +25,8 @@ const FP_MODULES = [
     StreamingModule,
     UtilsModule,
     SuggestedVideosModule,
-    MiniPlayerModule
+    MiniPlayerModule,
+    ChaptersModule
 ];
 
 // Determine build mode
@@ -222,6 +224,7 @@ const fluidPlayerClass = function () {
                     spriteImage: false,
                     spriteRelativePath: false
                 },
+                chapters: null,
                 htmlOnPauseBlock: {
                     html: null,
                     height: null,
@@ -338,6 +341,20 @@ const fluidPlayerClass = function () {
          */
         function overrideDefaults(defaults, options) {
             Object.keys(options).forEach(defaultKey => {
+                const value = options[defaultKey];
+
+                // A null default (e.g. layoutControls.chapters) takes a plain-object option as a shallow copy.
+                // Recursing into null would throw, so this only changes inputs that used to fail.
+                if (
+                    defaults[defaultKey] === null &&
+                    value !== null &&
+                    typeof value === 'object' &&
+                    Object.getPrototypeOf(value) === Object.prototype
+                ) {
+                    defaults[defaultKey] = { ...value };
+                    return;
+                }
+
                 if (
                     typeof options[defaultKey] === 'object' &&
                     options[defaultKey] !== null &&
@@ -1761,6 +1778,9 @@ const fluidPlayerClass = function () {
         } else {
             self.isCurrentlyPlayingAd = true;
 
+            // The pre-roll break starts now, before its VAST request returns
+            self.hideChapters();
+
             // Workaround for Safari or Mobile Chrome - otherwise it blocks the subsequent
             // play() command, because it considers it not being triggered by the user.
             // The URL is hardcoded here to cover widest possible use cases.
@@ -1916,7 +1936,9 @@ const fluidPlayerClass = function () {
                 hoverTimeItem.innerText = self.formatTime(hoverSecondQ);
 
                 hoverTimeItem.style.display = 'block';
-                hoverTimeItem.style.left = (hoverSecondQ / self.domRef.player.duration * 100) + "%";
+                // Starts at the pointer, kept inside the progress bar at both ends
+                const maxLeft = Math.max(0, totalWidth - hoverTimeItem.offsetWidth);
+                hoverTimeItem.style.left = Math.max(0, Math.min(hoverQ, maxLeft)) + 'px';
             }, false);
 
         // Hide timeline preview on mouseout
@@ -2067,6 +2089,10 @@ const fluidPlayerClass = function () {
         self.setupThumbnailPreview();
 
         self.createTimePositionPreview();
+
+        // After the two above: the chapter title is placed from the thumbnail and hover time on the same mousemove,
+        // and moves the hover time, so its listener must run after theirs (listeners run in the order they're added)
+        self.initChapters();
 
         self.posterImage();
 
@@ -3312,7 +3338,8 @@ const fluidPlayerClass = function () {
             timeupdate: () => self.domRef.player.addEventListener('timeupdate', (event) => {
                 functionCall(event, { currentTime: self.domRef.player.currentTime });
             }),
-            miniPlayerToggle: () => self.domRef.player.addEventListener('miniPlayerToggle', functionCall)
+            miniPlayerToggle: () => self.domRef.player.addEventListener('miniPlayerToggle', functionCall),
+            chapterChange: () => self.domRef.player.addEventListener('chapterChange', functionCall)
         };
 
         if (!eventHandlers[eventCall]) {
@@ -3494,6 +3521,14 @@ const fluidPlayerInterface = function (instance) {
     this.hlsInstance = () => {
         return !!instance.hlsPlayer ? instance.hlsPlayer : null;
     }
+
+    this.getChapters = () => {
+        return instance.getChapters()
+    };
+
+    this.getCurrentChapter = () => {
+        return instance.getCurrentChapter()
+    };
 
     this.on = (event, callback) => {
         return instance.on(event, callback)
