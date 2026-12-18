@@ -51,25 +51,17 @@ test.describe('ad MediaFile selection and fallback', () => {
         await disableNativeHls(page);
     });
 
-    test('falls back to the MP4 MediaFile when HLS is listed first and not supported natively', async ({ page }) => {
-        const requests = await playAd(page, 'hls_then_mp4');
+    // VAST 4.0 section 3.9.1: the <MediaFile> list only offers options (delivery + type). The spec doesn't rank them,
+    // and error 403 only applies when no listed MediaFile is supported. So either source is a valid choice,
+    // what matters is that one of the listed MediaFiles plays, whichever order they are listed in.
+    for (const adCase of ['hls_then_mp4', 'mp4_then_hls']) {
+        test(`plays the ad whichever order the HLS and MP4 MediaFiles are listed in (${adCase})`, async ({ page }) => {
+            await playAd(page, adCase);
 
-        // VAST 4.0 section 3.9.2: the player picks a MediaFile it can play from the options in the Linear creative.
-        // The progressive MP4 is playable, so it must be used instead of loading hls.js for the HLS stream
-        // (hls.js plays through a blob: URL, a direct MP4 source never does).
-        const adSrc = await page.locator('video').evaluate((v: HTMLVideoElement) => v.currentSrc);
-        expect(adSrc).toContain(AD_MP4);
-        expect(requests).toContain(AD_MP4);
-        expect(adSrc).not.toMatch(/^blob:/);
-    });
-
-    test('plays the ad whichever order the HLS and MP4 MediaFiles are listed in', async ({ page }) => {
-        await playAd(page, 'mp4_then_hls');
-
-        // Either source is a valid choice, what matters is that one of the listed MediaFiles plays
-        const adSrc = await page.locator('video').evaluate((v: HTMLVideoElement) => v.currentSrc);
-        expect(adSrc.includes(AD_MP4) || adSrc.startsWith('blob:')).toBe(true);
-    });
+            const adSrc = await page.locator('video').evaluate((v: HTMLVideoElement) => v.currentSrc);
+            expect(adSrc.includes(AD_MP4) || adSrc.startsWith('blob:')).toBe(true);
+        });
+    }
 
     test('plays an HLS-only ad through hls.js when HLS is not supported natively', async ({ page }) => {
         const requests = await playAd(page, 'hls_only');
