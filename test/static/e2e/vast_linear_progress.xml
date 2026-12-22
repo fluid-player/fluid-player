@@ -1,0 +1,33 @@
+<VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vast4.xsd" version="4.2">
+    <Ad id="1" adType="video">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>Vast Linear Progress Tracking</AdTitle>
+            <Creatives>
+                <Creative sequence="1" id="1">
+                    <Linear skipoffset="00:00:02">
+                        <Duration>00:00:00</Duration>
+                        <MediaFiles>
+                            <MediaFile id="1" delivery="progressive" type="video/mp4" bitrate="100" width="640" height="360" scalable="1" maintainAspectRatio="1" codec="0">
+                                <![CDATA[ http://localhost:8080/static/media/ad_5s.mp4 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                        <!-- The ad is 5 seconds long. The events are listed out of order on purpose -->
+                        <TrackingEvents>
+                            <Tracking event="progress" offset="00:00:10">http://www.example.com/tracking/progress-10</Tracking>
+                            <Tracking event="progress" offset="00:00:04.000">http://www.example.com/tracking/progress-4</Tracking>
+                            <Tracking event="progress" offset="00:00:01">http://www.example.com/tracking/progress-1</Tracking>
+                            <Tracking event="progress" offset="00:00:03">http://www.example.com/tracking/progress-3-a</Tracking>
+                            <Tracking event="progress" offset="00:00:03">http://www.example.com/tracking/progress-3-b</Tracking>
+                            <Tracking event="skip">http://www.example.com/tracking/skip</Tracking>
+                            <Tracking event="complete">http://www.example.com/tracking/complete</Tracking>
+                        </TrackingEvents>
+                    </Linear>
+                </Creative>
+            </Creatives>
+            <Impression id="">
+                <![CDATA[ http://www.example.com/tracking/impression ]]>
+            </Impression>
+        </InLine>
+    </Ad>
+</VAST>
