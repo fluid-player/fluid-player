@@ -1,0 +1,33 @@
+<VAST version="4.2">
+    <Ad id="vpaid-nonlinear">
+        <InLine>
+            <AdSystem>E2E</AdSystem>
+            <AdTitle>VPAID non-linear</AdTitle>
+            <Impression><![CDATA[ http://www.example.com/vpaid/impression ]]></Impression>
+            <Error><![CDATA[ http://www.example.com/vpaid/error?code=[ERRORCODE] ]]></Error>
+            <Creatives>
+                <Creative sequence="1">
+                    <NonLinearAds>
+                        <TrackingEvents>
+                            <Tracking event="creativeView">http://www.example.com/vpaid/creativeView</Tracking>
+                            <Tracking event="start">http://www.example.com/vpaid/start</Tracking>
+                            <Tracking event="firstQuartile">http://www.example.com/vpaid/firstQuartile</Tracking>
+                            <Tracking event="midpoint">http://www.example.com/vpaid/midpoint</Tracking>
+                            <Tracking event="thirdQuartile">http://www.example.com/vpaid/thirdQuartile</Tracking>
+                            <Tracking event="complete">http://www.example.com/vpaid/complete</Tracking>
+                            <Tracking event="acceptInvitation">http://www.example.com/vpaid/acceptInvitation</Tracking>
+                            <Tracking event="collapse">http://www.example.com/vpaid/collapse</Tracking>
+                            <Tracking event="close">http://www.example.com/vpaid/close</Tracking>
+                        </TrackingEvents>
+                        <NonLinear apiFramework="VPAID" width="480" height="90">
+                            <AdParameters><![CDATA[ {"campaign":"e2e"} ]]></AdParameters>
+                            <StaticResource creativeType="application/javascript"><![CDATA[ /static/e2e/vpaid_nonlinear_ad.js ]]></StaticResource>
+                            <NonLinearClickThrough><![CDATA[ http://www.example.com/landing ]]></NonLinearClickThrough>
+                            <NonLinearClickTracking><![CDATA[ http://www.example.com/vpaid/clickTracking ]]></NonLinearClickTracking>
+                        </NonLinear>
+                    </NonLinearAds>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+</VAST>
