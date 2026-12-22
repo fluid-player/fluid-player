@@ -70,7 +70,7 @@ so a rotation is visible. Keep text near the equator: it stretches towards the p
 
 ## Banners (ads)
 
-Amber, calm: the frame gradient plus three still, low-contrast blobs, never behind the text. An "AD" pill, title, size subtitle and
+Amber, plain: just the frame gradient, no bubbles, so it stands apart from the bubbly video. An "AD" pill, title, size subtitle and
 a white "Learn more" pill like the site's light button, with a faint white inner edge so the banner stands out on the video.
 Laid out for wide sizes (480×90, 728×90).
 

@@ -177,7 +177,7 @@ const JOBS = {
         }));
     },
     banners: async () => {
-        const query = ([w, h]) => ({ bubbles: 1, subtitle: `${w} × ${h} · Fluid Player test ad` });
+        const query = ([w, h]) => ({ subtitle: `${w} × ${h} · Fluid Player test ad` });
         await Promise.all([
             shoot('banner.html', query([480, 90]), [480, 90], 1, out('banner_480x90.png')),
             shoot('banner.html', query([728, 90]), [728, 90], 1, out('banner_728x90.jpg')),
