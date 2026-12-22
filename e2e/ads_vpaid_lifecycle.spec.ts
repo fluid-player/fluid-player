@@ -84,10 +84,10 @@ test.describe('VPAID linear ad lifecycle', () => {
         await expect.poll(async () => callNames(await getVpaidCalls(page))).toContain('emit:AdStopped');
         await expect(page.locator('.fluid_vpaid_slot')).toHaveCount(0);
 
-        // The 20s content video is now playing
+        // The 60s content video is now playing
         await page.waitForFunction(() => {
             const v = document.querySelector('video') as HTMLVideoElement | null;
-            return !!v && !v.paused && v.currentTime > 0 && Math.round(v.duration) === 20;
+            return !!v && !v.paused && v.currentTime > 0 && Math.round(v.duration) === 60;
         }, undefined, { timeout: 15000 });
     });
 
@@ -106,7 +106,7 @@ test.describe('VPAID linear ad lifecycle', () => {
 
         await page.waitForFunction(() => {
             const v = document.querySelector('video') as HTMLVideoElement | null;
-            return !!v && !v.paused && v.currentTime > 0 && Math.round(v.duration) === 20;
+            return !!v && !v.paused && v.currentTime > 0 && Math.round(v.duration) === 60;
         }, undefined, { timeout: 15000 });
     });
 });
