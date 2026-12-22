@@ -9,7 +9,7 @@
                         <Duration>00:00:00</Duration>
                         <MediaFiles>
                             <MediaFile id="1" delivery="streaming" type="application/vnd.apple.mpegurl" width="480" height="640">
-                                <![CDATA[ /static/media/ad_stream/live.m3u8 ]]>
+                                <![CDATA[ https://stream-akamai.castr.com/5b9352dbda7b8c769937e459/live_2361c920455111ea85db6911fe397b9e/index.fmp4.m3u8 ]]>
                             </MediaFile>
                         </MediaFiles>
                         <VideoClicks>
