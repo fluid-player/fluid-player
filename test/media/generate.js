@@ -89,8 +89,7 @@ function shoot(file, query, css, scale, target, time = 0) {
     });
 }
 
-// One fMP4 encode serves DASH (manifest.mpd) and HLS (master.m3u8). live.m3u8 lists the same segments without an end
-// marker, which players treat as a live stream.
+// One fMP4 encode serves DASH (manifest.mpd) and HLS (master.m3u8).
 async function packageStream(dir, renditions) {
     await ffmpeg([
         ...renditions.flatMap(file => ['-i', file]),
@@ -104,10 +103,7 @@ async function packageStream(dir, renditions) {
         // Drop the wall-clock stamps ffmpeg adds, so regenerating gives the same playlists
         const playlist = fs.readFileSync(path.join(dir, file), 'utf8').replace(/#EXT-X-PROGRAM-DATE-TIME:.*\r?\n/g, '');
         fs.writeFileSync(path.join(dir, file), playlist);
-        fs.writeFileSync(path.join(dir, file.replace('media_', 'live_')), playlist.replace(/#EXT-X-(ENDLIST|PLAYLIST-TYPE:VOD)\r?\n/g, ''));
     }
-    const master = fs.readFileSync(path.join(dir, 'master.m3u8'), 'utf8');
-    fs.writeFileSync(path.join(dir, 'live.m3u8'), master.replace(/media_(\d+)\.m3u8/g, 'live_$1.m3u8'));
     renditions.forEach(file => fs.rmSync(file));
 }
 
