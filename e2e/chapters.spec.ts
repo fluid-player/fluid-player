@@ -760,6 +760,23 @@ test.describe('chapters on the progress bar', () => {
             expect(elapsed).toBeLessThan(1000);
         });
 
+        test('a chapter ending a hair before the duration ends at it, no stray gap at the end', async ({ page }) => {
+            await openCase(page, 'file');
+            const result = await page.evaluate(() => {
+                const normalize = (window as any).fluidPlayerDebug[0].internals.normalizeChapters;
+                const list = [{ startTime: 0, endTime: 30, title: 'A' }, { startTime: 30, endTime: 60, title: 'B' }];
+                return {
+                    rounding: normalize(list, 60.008),
+                    shortOfEnd: normalize([{ startTime: 0, endTime: 59.5, title: 'A' }], 60),
+                };
+            });
+            // 60 vs 60.008: the last chapter runs to the duration and only the chapter start is a gap
+            expect(result.rounding.chapters[1].endTime).toBe(60.008);
+            expect(result.rounding.gaps).toEqual([30]);
+            // A real untitled stretch at the end is kept
+            expect(result.shortOfEnd.gaps).toEqual([59.5]);
+        });
+
         test('WebVTT format variants give the same chapters', async ({ page }) => {
             for (const caseName of ['formats-bom-crlf', 'formats-hours', 'formats-multiline']) {
                 await openCase(page, caseName);

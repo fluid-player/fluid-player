@@ -7,6 +7,8 @@ const LOAD_TIMEOUT_MS = 5000;
 const TOUCH_MOUSE_GUARD_MS = 800;
 // Two times closer than this are the same point on the bar
 const SAME_TIME_EPSILON = 0.001;
+// A chapter ending this close to the duration ends at it: chapter files and media often differ by rounding (60.0 vs 60.008)
+const END_TOLERANCE = 0.05;
 // Chapters kept at most; later ones are left out. This bounds the work for any file or list (clean-up, gap elements,
 // mask stops, the hover and current-chapter lookups). 500 is 2.5 times the busiest case QA plans for (200 chapters);
 // beyond it a chapter is under 3 px of a 1280 px bar on average, too narrow to hover reliably
@@ -49,7 +51,8 @@ const sameGaps = (a, b) => !!a && !!b && a.length === b.length && a.every((gap, 
  * 1. Drops invalid entries (non-numeric start, empty title, end not after start); a negative start becomes 0.
  * 2. Sorts by start time; equal starts keep their given order (the sort is stable).
  * 3. A missing end runs to the next greater start, or to the end of the video.
- * 4. Drops chapters starting at or after the duration; cuts ends at the duration.
+ * 4. Drops chapters starting at or after the duration; cuts ends at the duration (an end within END_TOLERANCE of it
+ *    counts as the end).
  * 5. An overlapping chapter starts where the previous one ends; one left with no length is dropped.
  * 6. Keeps the first MAX_CHAPTERS chapters; capped tells whether any were left out.
  *
@@ -118,7 +121,10 @@ export function normalizeChapters(entries, duration) {
         }
 
         const startTime = Math.max(chapter.startTime, cursor);
-        const endTime = Math.min(chapter.endTime, duration);
+        let endTime = Math.min(chapter.endTime, duration);
+        if (duration - endTime < END_TOLERANCE) {
+            endTime = duration;
+        }
 
         if (startTime >= endTime) {
             continue;
