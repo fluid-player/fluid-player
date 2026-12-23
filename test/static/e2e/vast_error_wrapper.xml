@@ -1,0 +1,10 @@
+<VAST version="4.0">
+    <Ad id="1">
+        <Wrapper>
+            <AdSystem version="1">Test</AdSystem>
+            <Error><![CDATA[ http://e2e-track.test/wrapper-error?code=[ERRORCODE] ]]></Error>
+            <Impression><![CDATA[ http://e2e-track.test/wrapper-impression ]]></Impression>
+            <VASTAdTagURI><![CDATA[ /static/e2e/vast_error_linear_no_error_url.xml ]]></VASTAdTagURI>
+        </Wrapper>
+    </Ad>
+</VAST>
