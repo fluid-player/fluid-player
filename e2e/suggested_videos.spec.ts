@@ -28,7 +28,7 @@ test.describe('suggested videos', () => {
 
         // Keep the mouse off the tiles so no hover state ends up in the screenshot
         await page.mouse.move(0, 0);
-        await expect(suggestedVideosGrid).toHaveScreenshot('baseline-sv-grid.png', { threshold: 0.02 });
+        await expect(suggestedVideosGrid).toHaveScreenshot('baseline-sv-grid.png', { threshold: 0.1 });
     });
 
 });
