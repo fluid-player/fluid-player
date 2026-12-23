@@ -70,7 +70,7 @@ test.describe('timeline thumbnail preview', () => {
     test('should keep the thumbnail inside the progress bar at both ends', async ({ page }) => {
         const wrapper = page.locator('#fluid_video_wrapper_fluid-player-e2e-case');
 
-        for (const second of [0.1, 15.25, 29.9]) {
+        for (const second of [0.1, 30.25, 59.9]) {
             const box = await hoverAtTime(page, second);
             await expect(preview(page)).toBeVisible();
             const previewBox = (await preview(page).boundingBox())!;
@@ -82,25 +82,25 @@ test.describe('timeline thumbnail preview', () => {
             expect(previewBox.x + previewBox.width, where).toBeLessThanOrEqual(wrapperBox.x + wrapperBox.width);
             if (second === 0.1) {
                 expect(Math.abs(previewBox.x - box.x), where).toBeLessThanOrEqual(1);
-            } else if (second === 29.9) {
+            } else if (second === 59.9) {
                 expect(Math.abs(previewBox.x + previewBox.width - (box.x + box.width)), where).toBeLessThanOrEqual(1);
             } else {
                 // Away from the ends it is still centred on the pointer
                 const centerX = previewBox.x + previewBox.width / 2;
-                expect(Math.abs(centerX - (box.x + box.width * (second / 30))), where).toBeLessThanOrEqual(2);
+                expect(Math.abs(centerX - (box.x + box.width * (second / 60))), where).toBeLessThanOrEqual(2);
             }
         }
     });
 
     test('should centre a thumbnail wider than the progress bar on the bar', async ({ page }) => {
-        // A narrow embed: the 200 px thumbnail can't fit inside the bar, so it overflows both sides evenly
+        // A narrow embed: the 160 px thumbnail can't fit inside the bar, so it overflows both sides evenly
         await page.locator('#fluid_video_wrapper_fluid-player-e2e-case').evaluate((wrapper: HTMLElement) => {
-            wrapper.style.width = '200px';
+            wrapper.style.width = '140px';
         });
         await expect.poll(async () => (await page.locator('.fluid_controls_progress_container').boundingBox())!.width)
-            .toBeLessThan(180);
+            .toBeLessThan(120);
 
-        for (const second of [0.5, 15.25, 29.5]) {
+        for (const second of [0.5, 30.25, 59.5]) {
             const box = await hoverAtTime(page, second);
             await expect(preview(page)).toBeVisible();
             const previewBox = (await preview(page).boundingBox())!;

@@ -8,7 +8,7 @@
                 <Creative sequence="1">
                     <NonLinearAds>
                         <NonLinear apiFramework="VPAID" width="150" height="90" id="overlay-1">
-                            <AdParameters><![CDATA[{"overlays":["/static/logo.png"],"videos":[{"url":"/static/e2e/video_3s.webm","mimetype":"video/webm"}]}]]></AdParameters>
+                            <AdParameters><![CDATA[{"overlays":["/static/logo.png"],"videos":[{"url":"/static/media/ad_5s.mp4","mimetype":"video/mp4"}]}]]></AdParameters>
                             <StaticResource creativeType="application/javascript"><![CDATA[/static/myVpaidNonLinearAd.js]]></StaticResource>
                             <NonLinearClickThrough><![CDATA[ http://www.example.com ]]></NonLinearClickThrough>
                         </NonLinear>

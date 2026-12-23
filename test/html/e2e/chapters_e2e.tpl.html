@@ -43,26 +43,26 @@
 <p>
     Ads and modes: <a href="?case=preroll">preroll</a> |
     <a href="?case=preroll-routed">preroll-routed</a> (the spec answers the VAST request) |
-    <a href="?case=preroll-empty">preroll-empty</a> | <a href="?case=midroll-30">midroll-30</a> |
+    <a href="?case=preroll-empty">preroll-empty</a> | <a href="?case=midroll-22">midroll-22</a> |
     <a href="?case=postroll">postroll</a> | <a href="?case=nonlinear">nonlinear</a> | <a href="?case=vr">vr</a> |
     <a href="?case=vpaid-linear">vpaid-linear</a> | <a href="?case=vpaid-nonlinear">vpaid-nonlinear</a>
 </p>
 
 <video id="fluid-player-e2e-case">
-    <source src="/static/e2e/chapters_75s.webm" title="main" type="video/webm"/>
+    <source src="/static/media/content_60s.mp4" title="main" type="video/mp4"/>
 </video>
 
 <%= htmlWebpackPlugin.tags.bodyTags %>
 
 <script>
     var CHAPTERS = [
-        { startTime: 0, endTime: 20, title: 'Intro' },
-        { startTime: 20, endTime: 40, title: 'Part one' },
-        { startTime: 40, endTime: 60, title: 'Part two' },
-        { startTime: 60, endTime: 75, title: 'Credits' }
+        { startTime: 0, endTime: 15, title: 'Intro' },
+        { startTime: 15, endTime: 30, title: 'Part one' },
+        { startTime: 30, endTime: 45, title: 'Part two' },
+        { startTime: 45, endTime: 60, title: 'Credits' }
     ];
     var FILE = '/static/e2e/chapters.vtt';
-    var AD = '/static/e2e/vast_error_playable.xml'; // 3 s linear ad
+    var AD = '/static/e2e/vast_error_playable.xml'; // 5 s linear ad
 
     var cases = {
         'none': {},
@@ -73,9 +73,9 @@
                 file: FILE,
                 list: [
                     { startTime: 0, title: 'L1' },
-                    { startTime: 20, title: 'L2' },
-                    { startTime: 40, title: 'L3' },
-                    { startTime: 60, title: 'L4' }
+                    { startTime: 15, title: 'L2' },
+                    { startTime: 30, title: 'L3' },
+                    { startTime: 45, title: 'L4' }
                 ]
             }
         },
@@ -84,9 +84,9 @@
             chapters: {
                 list: [
                     { startTime: 0, title: 'Intro' },
-                    { startTime: 20, title: 'Part one' },
-                    { startTime: 40, endTime: 50, title: 'Part two' },
-                    { startTime: 60, title: 'Credits' }
+                    { startTime: 15, title: 'Part one' },
+                    { startTime: 30, endTime: 38, title: 'Part two' },
+                    { startTime: 45, title: 'Credits' }
                 ]
             }
         },
@@ -111,16 +111,16 @@
             chapters: {
                 list: [
                     CHAPTERS[0], CHAPTERS[1], CHAPTERS[2],
-                    { startTime: 60, endTime: 90, title: 'Credits' },
-                    { startTime: 75, title: 'At end' },
-                    { startTime: 90, title: 'After' }
+                    { startTime: 45, endTime: 75, title: 'Credits' },
+                    { startTime: 60, title: 'At end' },
+                    { startTime: 75, title: 'After' }
                 ]
             }
         },
         'negative': {
             chapters: {
                 list: [
-                    { startTime: -5, endTime: 20, title: 'Intro' },
+                    { startTime: -5, endTime: 15, title: 'Intro' },
                     CHAPTERS[1], CHAPTERS[2], CHAPTERS[3]
                 ]
             }
@@ -141,7 +141,7 @@
             chapters: {
                 list: [
                     CHAPTERS[0],
-                    { startTime: 20, endTime: 40, title: '<b data-marker="1">Part one</b>' },
+                    { startTime: 15, endTime: 30, title: '<b data-marker="1">Part one</b>' },
                     CHAPTERS[2], CHAPTERS[3]
                 ]
             }
@@ -151,13 +151,13 @@
             chapters: {
                 list: [
                     CHAPTERS[0], CHAPTERS[1], CHAPTERS[2],
-                    { startTime: 60, endTime: 75, title: 'Credits and thanks to everyone who helped' }
+                    { startTime: 45, endTime: 60, title: 'Credits and thanks to everyone who helped' }
                 ]
             }
         },
         'thumbs': {
             chapters: { file: FILE },
-            timelinePreview: { file: '/static/thumbnails.vtt', type: 'VTT' }
+            timelinePreview: { file: '/static/media/timeline/sprite.vtt', type: 'VTT' }
         },
         // 50000 chapters 2 ms apart, no end times: only the first 500 are drawn. The list is built below, only for this case
         'many-list': { chapters: { list: [] } },
@@ -185,11 +185,11 @@
         // The spec answers this VAST request (held, aborted, ...)
         'preroll-routed': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vast_preroll_routed.xml' }] },
         'preroll-empty': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_no_ad.xml' }] },
-        'midroll-30': { chapters: { file: FILE }, adList: [{ roll: 'midRoll', vastTag: AD, timer: 30 }] },
+        'midroll-22': { chapters: { file: FILE }, adList: [{ roll: 'midRoll', vastTag: AD, timer: 22 }] },
         'postroll': { chapters: { file: FILE }, adList: [{ roll: 'postRoll', vastTag: AD }] },
         'nonlinear': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_nonlinear_e2e.xml' }] },
         'vpaid-linear': { chapters: { file: FILE }, allowVPAID: true, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vpaid_lifecycle.xml' }] },
-        // A non-linear VPAID ad that can switch itself to linear and play a 3 s video in the player
+        // A non-linear VPAID ad that can switch itself to linear and play a 5 s video in the player
         'vpaid-nonlinear': {
             chapters: { file: FILE },
             allowVPAID: true,

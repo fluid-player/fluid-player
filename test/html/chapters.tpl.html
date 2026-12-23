@@ -25,7 +25,7 @@
 
 <h2>Player A: chapters from a WebVTT file</h2>
 <video id="player-a" class="player">
-    <source src="/static/e2e/chapters_75s.webm" type="video/webm"/>
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
 </video>
 <p>
     <button type="button" onclick="print('a-output', playerA.getChapters())">getChapters()</button>
@@ -35,7 +35,7 @@
 
 <h2>Player B: the same chapters as a list</h2>
 <video id="player-b" class="player">
-    <source src="/static/e2e/chapters_75s.webm" type="video/webm"/>
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
 </video>
 <p>
     <button type="button" onclick="print('b-output', playerB.getChapters())">getChapters()</button>
@@ -64,9 +64,9 @@
             chapters: {
                 list: [
                     { startTime: 0, title: 'Intro' },
-                    { startTime: 20, title: 'Part one' },
-                    { startTime: 40, title: 'Part two' },
-                    { startTime: 60, endTime: 75, title: 'Credits' }
+                    { startTime: 15, title: 'Part one' },
+                    { startTime: 30, title: 'Part two' },
+                    { startTime: 45, endTime: 60, title: 'Credits' }
                 ]
             }
         }

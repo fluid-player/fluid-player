@@ -5,19 +5,19 @@ import { setVideoCurrentTime, getVideoCurrentTime, waitForVideoToPlay } from './
 
 /**
  * Chapters on the progress bar (layoutControls.chapters), from a WebVTT file or a list.
- * Page: test/html/e2e/chapters_e2e.tpl.html, 75 s video, chapters Intro 0-20, Part one 20-40, Part two 40-60,
- * Credits 60-75. Each data variant is picked with ?case=.
+ * Page: test/html/e2e/chapters_e2e.tpl.html, 60 s video, chapters Intro 0-15, Part one 15-30, Part two 30-45,
+ * Credits 45-60. Each data variant is picked with ?case=.
  */
 
-const DURATION = 75;
+const DURATION = 60;
 const FIXTURE_CHAPTERS = [
-    { index: 0, title: 'Intro', startTime: 0, endTime: 20 },
-    { index: 1, title: 'Part one', startTime: 20, endTime: 40 },
-    { index: 2, title: 'Part two', startTime: 40, endTime: 60 },
-    { index: 3, title: 'Credits', startTime: 60, endTime: 75 },
+    { index: 0, title: 'Intro', startTime: 0, endTime: 15 },
+    { index: 1, title: 'Part one', startTime: 15, endTime: 30 },
+    { index: 2, title: 'Part two', startTime: 30, endTime: 45 },
+    { index: 3, title: 'Credits', startTime: 45, endTime: 60 },
 ];
-const CHAPTERS_VTT = 'WEBVTT\n\n00:00.000 --> 00:20.000\nIntro\n\n00:20.000 --> 00:40.000\nPart one\n\n' +
-    '00:40.000 --> 01:00.000\nPart two\n\n01:00.000 --> 01:15.000\nCredits\n';
+const CHAPTERS_VTT = 'WEBVTT\n\n00:00.000 --> 00:15.000\nIntro\n\n00:15.000 --> 00:30.000\nPart one\n\n' +
+    '00:30.000 --> 00:45.000\nPart two\n\n00:45.000 --> 01:00.000\nCredits\n';
 
 const WRAPPER = '#fluid_video_wrapper_fluid-player-e2e-case';
 const BAR = '.fluid_controls_progress_container';
@@ -68,7 +68,7 @@ async function barBox(page: Page) {
     return (await page.locator(BAR).boundingBox())!;
 }
 
-// Centres of the gap elements, as times of the 75 s video
+// Centres of the gap elements, as times of the 60 s video
 async function gapTimes(page: Page): Promise<number[]> {
     const box = await barBox(page);
     const gaps = page.locator(`${BAR} .fluid_chapters .fluid_chapter_gap`);
@@ -92,7 +92,7 @@ async function expectGapsAt(page: Page, expectedTimes: number[]) {
     }
 }
 
-// Hover the progress bar at a time of the 75 s video. The initial play overlay intercepts hovers: move by coordinates
+// Hover the progress bar at a time of the 60 s video. The initial play overlay intercepts hovers: move by coordinates
 async function hoverAt(page: Page, second: number) {
     const videoBox = (await page.locator('#fluid-player-e2e-case').boundingBox())!;
     await page.mouse.move(videoBox.x + videoBox.width / 2, videoBox.y + videoBox.height / 2);
@@ -218,7 +218,7 @@ test.describe('chapters on the progress bar', () => {
         const { chapterRequests, errors } = await openCase(page, 'file');
 
         await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
-        await expectGapsAt(page, [20, 40, 60]);
+        await expectGapsAt(page, [15, 30, 45]);
 
         // None at 0 or at the end
         for (const time of await gapTimes(page)) {
@@ -234,13 +234,13 @@ test.describe('chapters on the progress bar', () => {
 
     test('the gaps follow resizes', async ({ page }) => {
         const { chapterRequests } = await openCase(page, 'file');
-        await expectGapsAt(page, [20, 40, 60]);
+        await expectGapsAt(page, [15, 30, 45]);
 
         await page.setViewportSize({ width: 400, height: 700 });
-        await expectGapsAt(page, [20, 40, 60]);
+        await expectGapsAt(page, [15, 30, 45]);
 
         await page.setViewportSize({ width: 1280, height: 800 });
-        await expectGapsAt(page, [20, 40, 60]);
+        await expectGapsAt(page, [15, 30, 45]);
 
         // Resizing doesn't request the file again
         expect(chapterRequests).toHaveLength(1);
@@ -263,8 +263,9 @@ test.describe('chapters on the progress bar', () => {
         });
 
         test('hovering a chapter whose gap was skipped shows its title', async ({ page }) => {
-            // The player fills the page width: tall enough for its progress bar to be on screen
-            await page.setViewportSize({ width: 1280, height: 1000 });
+            // The player fills the page width: tall enough for its progress bar to be on screen. 1000 px wide, so the
+            // gaps are 4 chapters apart and some chapter has no drawn gap on either side
+            await page.setViewportSize({ width: 1000, height: 1000 });
             await openCase(page, 'dense-list');
             const lefts = await expectThinnedGaps(page);
             const drawnStarts = new Set(lefts.map(left => Math.round(left / 100 * DURATION * 10)));
@@ -312,7 +313,7 @@ test.describe('chapters on the progress bar', () => {
             const barWidth = async () => (await drawnGaps(page)).width;
 
             // Theater mode widens this page's bar by a few px only (the body margins). Size the page so that it
-            // crosses 1125 px, where 0.4 s (4 chapters) becomes 6 px or more and more gaps fit.
+            // crosses 900 px, where 0.4 s (4 chapters) becomes 6 px or more and more gaps fit.
             // Keep the vertical scrollbar's space constant, so that it can't appear at one size and not at another
             // on platforms where it takes space, and set the final height before measuring
             await page.addStyleTag({ content: 'html { overflow-y: scroll; }' });
@@ -326,27 +327,27 @@ test.describe('chapters on the progress bar', () => {
                 return { normalWidth, theaterWidth };
             };
             let sizes = await measure();
-            // Resize until the bar sits below 1125 px and theater mode takes it above; re-measured after every resize
+            // Resize until the bar sits below 900 px and theater mode takes it above; re-measured after every resize
             for (let attempt = 0; attempt < 3; attempt++) {
-                if (sizes.normalWidth < 1125 && sizes.theaterWidth > 1125) {
+                if (sizes.normalWidth < 900 && sizes.theaterWidth > 900) {
                     break;
                 }
                 expect(sizes.theaterWidth - sizes.normalWidth).toBeGreaterThan(4);
-                const target = 1125 - (sizes.theaterWidth - sizes.normalWidth) / 2;
+                const target = 900 - (sizes.theaterWidth - sizes.normalWidth) / 2;
                 const viewportWidth = page.viewportSize()!.width + Math.round(target - sizes.normalWidth);
                 await page.setViewportSize({ width: viewportWidth, height: 800 });
                 await expect.poll(barWidth).not.toBe(sizes.normalWidth);
                 sizes = await measure();
             }
             const normalWidth = sizes.normalWidth;
-            expect(normalWidth).toBeLessThan(1125);
-            expect(sizes.theaterWidth).toBeGreaterThan(1125);
+            expect(normalWidth).toBeLessThan(900);
+            expect(sizes.theaterWidth).toBeGreaterThan(900);
             await expect.poll(async () => (await drawnGaps(page)).lefts.length).toBeLessThan(125);
             const normal = await expectThinnedGaps(page);
 
             // Theater mode widens the bar: more gaps fit
             await toggleTheater();
-            expect(await barWidth()).toBeGreaterThan(1125);
+            expect(await barWidth()).toBeGreaterThan(900);
             await expect.poll(async () => (await drawnGaps(page)).lefts.length).toBeGreaterThan(normal.length);
             await expectThinnedGaps(page);
 
@@ -417,13 +418,13 @@ test.describe('chapters on the progress bar', () => {
         const video = page.locator('video');
 
         await clickBarAt(page, DURATION / 2);
-        await expect.poll(() => getVideoCurrentTime(video)).toBeGreaterThan(37);
-        expect(Math.abs(await getVideoCurrentTime(video) - 37.5)).toBeLessThanOrEqual(0.5);
+        await expect.poll(() => getVideoCurrentTime(video)).toBeGreaterThan(29);
+        expect(Math.abs(await getVideoCurrentTime(video) - 30)).toBeLessThanOrEqual(0.5);
 
         const firstGap = (await page.locator('.fluid_chapter_gap').first().boundingBox())!;
         const box = await barBox(page);
         await page.mouse.click(firstGap.x + firstGap.width / 2, box.y + box.height / 2);
-        await expect.poll(async () => Math.abs(await getVideoCurrentTime(video) - 20)).toBeLessThanOrEqual(0.5);
+        await expect.poll(async () => Math.abs(await getVideoCurrentTime(video) - 15)).toBeLessThanOrEqual(0.5);
     });
 
     test('gaps are transparent fluid_ elements a publisher can restyle, with no new colour option', async ({ page }) => {
@@ -466,7 +467,7 @@ test.describe('chapters on the progress bar', () => {
     test('a list draws the same gaps and requests no file', async ({ page }) => {
         const { vttRequests } = await openCase(page, 'list');
 
-        await expectGapsAt(page, [20, 40, 60]);
+        await expectGapsAt(page, [15, 30, 45]);
         expect(await getChapters(page)).toEqual(FIXTURE_CHAPTERS);
         expect(vttRequests).toHaveLength(0);
     });
@@ -474,12 +475,12 @@ test.describe('chapters on the progress bar', () => {
     test('a list entry without endTime runs to the next start or to the end', async ({ page }) => {
         await openCase(page, 'no-end');
 
-        await expectGapsAt(page, [20, 40, 50, 60]);
+        await expectGapsAt(page, [15, 30, 38, 45]);
         expect(await getChapters(page)).toEqual([
-            { index: 0, title: 'Intro', startTime: 0, endTime: 20 },
-            { index: 1, title: 'Part one', startTime: 20, endTime: 40 },
-            { index: 2, title: 'Part two', startTime: 40, endTime: 50 },
-            { index: 3, title: 'Credits', startTime: 60, endTime: 75 },
+            { index: 0, title: 'Intro', startTime: 0, endTime: 15 },
+            { index: 1, title: 'Part one', startTime: 15, endTime: 30 },
+            { index: 2, title: 'Part two', startTime: 30, endTime: 38 },
+            { index: 3, title: 'Credits', startTime: 45, endTime: 60 },
         ]);
     });
 
@@ -522,7 +523,7 @@ test.describe('chapters on the progress bar', () => {
         const timeTooltip = page.locator('.fluid_timeline_preview');
 
         // Left edge, middle and towards the right edge: the same anchor as the hover time
-        for (const second of [0.3, 1, 37.5, 70]) {
+        for (const second of [0.3, 1, 30, 56]) {
             const box = await hoverAt(page, second);
             await expect(title(page)).toBeVisible();
             const titleBox = (await title(page).boundingBox())!;
@@ -537,7 +538,7 @@ test.describe('chapters on the progress bar', () => {
         for (const width of [1280, 1022]) {
             await page.setViewportSize({ width, height: 800 });
             await openCase(page, 'file');
-            for (const second of [0.1, 74.7]) {
+            for (const second of [0.1, 59.7]) {
                 const box = await hoverAt(page, second);
                 await expect(title(page)).toBeVisible();
                 const titleBox = (await title(page).boundingBox())!;
@@ -554,7 +555,7 @@ test.describe('chapters on the progress bar', () => {
         // A title wider than the hover time: both move left together at the right end
         await page.setViewportSize({ width: 1280, height: 800 });
         await openCase(page, 'long-title');
-        const box = await hoverAt(page, 74.7);
+        const box = await hoverAt(page, 59.7);
         const titleBox = (await title(page).boundingBox())!;
         const timeBox = (await timeTooltip.boundingBox())!;
         expect(titleBox.width).toBeGreaterThan(timeBox.width);
@@ -568,14 +569,14 @@ test.describe('chapters on the progress bar', () => {
         for (const width of [1280, 1022]) {
             await page.setViewportSize({ width, height: 800 });
             await openCase(page, 'none', false);
-            for (const second of [0.1, 37.5, 74.7]) {
+            for (const second of [0.1, 30, 59.7]) {
                 const box = await hoverAt(page, second);
                 await expect(timeTooltip).toBeVisible();
                 const timeBox = (await timeTooltip.boundingBox())!;
                 const where = `${width}px, ${second}s`;
                 expect(timeBox.x, where).toBeGreaterThanOrEqual(box.x - 0.5);
                 expect(timeBox.x + timeBox.width, where).toBeLessThanOrEqual(box.x + box.width + 0.5);
-                if (second === 37.5) {
+                if (second === 30) {
                     // Away from the ends it still starts at the pointer, as before
                     expect(Math.abs(timeBox.x - (box.x + box.width * second / DURATION)), where).toBeLessThanOrEqual(1);
                 }
@@ -587,7 +588,7 @@ test.describe('chapters on the progress bar', () => {
         await openCase(page, 'thumbs');
         await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.timelinePreviewData.length > 0);
 
-        const box = await hoverAt(page, 45);
+        const box = await hoverAt(page, 37.5);
         const thumbnail = page.locator('.fluid_timeline_preview_container');
         await expect(thumbnail).toBeVisible();
         await expect(title(page)).toBeVisible();
@@ -601,7 +602,7 @@ test.describe('chapters on the progress bar', () => {
         expect(Math.abs((titleBox.y + titleBox.height) - (thumbBox.y + thumbBox.height))).toBeLessThanOrEqual(1.5);
 
         // The thumbnail itself is where it is without chapters: centred on the pointer, 14px above the bar
-        expect(Math.abs(thumbBox.x + thumbBox.width / 2 - (box.x + box.width * 45 / DURATION))).toBeLessThanOrEqual(2);
+        expect(Math.abs(thumbBox.x + thumbBox.width / 2 - (box.x + box.width * 37.5 / DURATION))).toBeLessThanOrEqual(2);
         await expect(thumbnail).toHaveCSS('bottom', '14px');
     });
 
@@ -610,7 +611,7 @@ test.describe('chapters on the progress bar', () => {
         await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.timelinePreviewData.length > 0);
         const thumbnail = page.locator('.fluid_timeline_preview_container');
 
-        for (const [second, chapterTitle] of [[0.2, 'Intro'], [37.5, 'Part one'], [74.8, 'Credits']] as [number, string][]) {
+        for (const [second, chapterTitle] of [[0.2, 'Intro'], [22.5, 'Part one'], [59.8, 'Credits']] as [number, string][]) {
             const box = await hoverAt(page, second);
             await expect(thumbnail).toBeVisible();
             await expect(title(page)).toHaveText(chapterTitle);
@@ -627,7 +628,7 @@ test.describe('chapters on the progress bar', () => {
             // The title stays over the thumbnail
             expect(titleBox.x, where).toBeGreaterThanOrEqual(thumbBox.x - 0.5);
             expect(titleBox.x + titleBox.width, where).toBeLessThanOrEqual(thumbBox.x + thumbBox.width + 0.5);
-            if (second === 37.5) {
+            if (second === 22.5) {
                 // Away from the ends the thumbnail is still centred on the pointer
                 expect(Math.abs(thumbBox.x + thumbBox.width / 2 - (box.x + box.width * second / DURATION)), where)
                     .toBeLessThanOrEqual(2);
@@ -638,7 +639,7 @@ test.describe('chapters on the progress bar', () => {
     test.describe('touch', () => {
         test.use({ hasTouch: true });
 
-        // Touch events at a time of the 75 s video. Built in the page: Playwright only has tap()
+        // Touch events at a time of the 60 s video. Built in the page: Playwright only has tap()
         const touchAt = (page: Page, type: string, second: number) => page.evaluate(([eventType, s, duration]) => {
             const bar = document.querySelector('.fluid_controls_progress_container') as HTMLElement;
             const rect = bar.getBoundingClientRect();
@@ -661,39 +662,40 @@ test.describe('chapters on the progress bar', () => {
             const box = await barBox(page);
             const timeTooltip = page.locator('.fluid_timeline_preview');
 
-            // A tap at 10 s, then the mousemove the browser sends after it: the hover time stays at 10 s
+            // A tap at 10 s, then a mousemove that leaves the hover time showing. The move is to 12 s: the tap's seek
+            // puts the bar's handle at 10 s, and one arriving under the pointer fires a mouseout that hides the time
             await page.touchscreen.tap(box.x + box.width * 10 / DURATION, box.y + box.height / 2);
-            await page.mouse.move(box.x + box.width * 10 / DURATION, box.y + box.height / 2);
+            await page.mouse.move(box.x + box.width * 12 / DURATION, box.y + box.height / 2);
             await expect(timeTooltip).toBeVisible();
 
-            // Drag from 45 s to 50 s
-            await touchAt(page, 'touchstart', 45);
-            await touchAt(page, 'touchmove', 50);
+            // Drag from 37.5 s to 40 s
+            await touchAt(page, 'touchstart', 37.5);
+            await touchAt(page, 'touchmove', 40);
             await expect(title(page)).toBeVisible();
             await expect(title(page)).toHaveText('Part two');
 
             // Centred on the finger and above the bar; the stale hover time is gone
             const titleBox = (await title(page).boundingBox())!;
-            expect(Math.abs(titleBox.x + titleBox.width / 2 - (box.x + box.width * 50 / DURATION))).toBeLessThanOrEqual(2);
+            expect(Math.abs(titleBox.x + titleBox.width / 2 - (box.x + box.width * 40 / DURATION))).toBeLessThanOrEqual(2);
             expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(box.y);
             await expect(timeTooltip).toBeHidden();
 
             // It follows the finger across a gap, and hides on lift
-            await touchAt(page, 'touchmove', 65);
+            await touchAt(page, 'touchmove', 52);
             await expect(title(page)).toHaveText('Credits');
             const movedBox = (await title(page).boundingBox())!;
-            expect(Math.abs(movedBox.x + movedBox.width / 2 - (box.x + box.width * 65 / DURATION))).toBeLessThanOrEqual(2);
-            await touchAt(page, 'touchend', 65);
+            expect(Math.abs(movedBox.x + movedBox.width / 2 - (box.x + box.width * 52 / DURATION))).toBeLessThanOrEqual(2);
+            await touchAt(page, 'touchend', 52);
             await expect(title(page)).toBeHidden();
         });
     });
 
     test.describe('data clean-up', () => {
         const cases: Record<string, { chapters: object[]; gaps: number[] }> = {
-            'out-of-order': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },
-            'invalid': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },
-            'clamp': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },
-            'negative': { chapters: FIXTURE_CHAPTERS, gaps: [20, 40, 60] },
+            'out-of-order': { chapters: FIXTURE_CHAPTERS, gaps: [15, 30, 45] },
+            'invalid': { chapters: FIXTURE_CHAPTERS, gaps: [15, 30, 45] },
+            'clamp': { chapters: FIXTURE_CHAPTERS, gaps: [15, 30, 45] },
+            'negative': { chapters: FIXTURE_CHAPTERS, gaps: [15, 30, 45] },
             'overlap-a': {
                 chapters: [{ index: 0, title: 'A', startTime: 0, endTime: 30 }, { index: 1, title: 'B', startTime: 30, endTime: 50 }],
                 gaps: [30, 50],
@@ -705,8 +707,8 @@ test.describe('chapters on the progress bar', () => {
             },
             'overlap-d': { chapters: [{ index: 0, title: 'A', startTime: 20, endTime: 50 }], gaps: [20, 50] },
             'starts-at-10': {
-                chapters: [{ index: 0, title: 'Intro', startTime: 10, endTime: 20 }, ...FIXTURE_CHAPTERS.slice(1)],
-                gaps: [10, 20, 40, 60],
+                chapters: [{ index: 0, title: 'Intro', startTime: 10, endTime: 15 }, ...FIXTURE_CHAPTERS.slice(1)],
+                gaps: [10, 15, 30, 45],
             },
         };
 
@@ -752,7 +754,7 @@ test.describe('chapters on the progress bar', () => {
             const elapsed = await page.evaluate(() => {
                 const entries = Array.from({ length: 50000 }, (_, i) => ({ startTime: i * 0.002, title: `C${i}` }));
                 const start = performance.now();
-                (window as any).fluidPlayerDebug[0].internals.normalizeChapters(entries, 75);
+                (window as any).fluidPlayerDebug[0].internals.normalizeChapters(entries, 60);
                 return performance.now() - start;
             });
             expect(elapsed).toBeLessThan(1000);
@@ -770,7 +772,7 @@ test.describe('chapters on the progress bar', () => {
         await openCase(page, 'html');
 
         // Markup in a list title shows as text: no element is created from it
-        await hoverAt(page, 30);
+        await hoverAt(page, 22.5);
         await expect(title(page)).toHaveText('<b data-marker="1">Part one</b>');
         expect(await title(page).locator('b').count()).toBe(0);
         expect(await page.locator(`${WRAPPER} [data-marker]`).count()).toBe(0);
@@ -779,7 +781,7 @@ test.describe('chapters on the progress bar', () => {
         await openCase(page, 'html-file');
         expect((await getChapters(page)).map((chapter: any) => chapter.title))
             .toEqual(['Intro', 'Part one', 'Part & two', 'Credits']);
-        await hoverAt(page, 30);
+        await hoverAt(page, 22.5);
         await expect(title(page)).toHaveText('Part one');
         expect(await title(page).locator('b').count()).toBe(0);
     });
@@ -897,7 +899,7 @@ test.describe('chapters on the progress bar', () => {
         expect(fileAnsweredAt).toBeGreaterThan(0);
         expect(parserAnsweredAt - fileAnsweredAt).toBeGreaterThan(5000);
         expect(await getChapters(page)).toEqual(FIXTURE_CHAPTERS);
-        await expectGapsAt(page, [20, 40, 60]);
+        await expectGapsAt(page, [15, 30, 45]);
     });
 
     test('a file from another origin with CORS loads without credentials', async ({ page, context }) => {
@@ -923,7 +925,7 @@ test.describe('chapters on the progress bar', () => {
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
             await expect(page.locator('.fluid_chapters')).toBeVisible();
             await page.mouse.move(0, 0);
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
             expect((await getCurrentChapter(page)).title).toBe('Intro');
         };
@@ -1035,9 +1037,9 @@ test.describe('chapters on the progress bar', () => {
             await waitForVideoToPlay(page.locator('video'));
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
             await expect(page.locator('.fluid_chapters')).toBeVisible();
-            // At the content's 75 s percentages, not the 3 s ad's
+            // At the content's 60 s percentages, not the 5 s ad's
             await page.mouse.move(0, 0);
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
 
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
             const events = await chapterEvents(page);
@@ -1045,21 +1047,21 @@ test.describe('chapters on the progress bar', () => {
             expect(events[0].mediaSourceType).toBe('source');
         });
 
-        test('mid-roll inside a chapter: no event during the ad or on resume, the ad still starts at 0:30', async ({ page }) => {
+        test('mid-roll inside a chapter: no event during the ad or on resume, the ad still starts at 0:22', async ({ page }) => {
             test.slow();
-            await openCase(page, 'midroll-30');
+            await openCase(page, 'midroll-22');
             const video = page.locator('video');
             await startPlayback(page);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
-            await setVideoCurrentTime(video, 25);
+            await setVideoCurrentTime(video, 17);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part one']);
 
             await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
                 undefined, { timeout: 20000 });
-            // The ad started at 30 s of content time (the player resumes 1 s earlier)
+            // The ad started at 22 s of content time (the player resumes 1 s earlier)
             const resumeAt = await page.evaluate(() => (document.querySelector('video') as any).mainVideoCurrentTime);
-            expect(resumeAt).toBeGreaterThanOrEqual(28.5);
-            expect(resumeAt).toBeLessThan(30);
+            expect(resumeAt).toBeGreaterThanOrEqual(20.5);
+            expect(resumeAt).toBeLessThan(22);
 
             await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
             expect(await getCurrentChapter(page)).toBeNull();
@@ -1068,10 +1070,10 @@ test.describe('chapters on the progress bar', () => {
                 undefined, { timeout: 20000 });
             await waitForVideoToPlay(video);
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
             expect((await getCurrentChapter(page)).title).toBe('Part one');
 
-            // Resuming in "Part one" fires nothing; the next event is "Part two" at 0:40
+            // Resuming in "Part one" fires nothing; the next event is "Part two" at 0:30
             await page.waitForTimeout(500);
             expect(await eventTitles(page)).toEqual(['Intro', 'Part one']);
             await setPlaybackRate(page, 4);
@@ -1079,25 +1081,25 @@ test.describe('chapters on the progress bar', () => {
 
             const events = await chapterEvents(page);
             expect(events.every((event: any) => !event.isAd && event.mediaSourceType === 'source')).toBe(true);
-            expect(events[2].time).toBeGreaterThanOrEqual(40);
+            expect(events[2].time).toBeGreaterThanOrEqual(30);
         });
 
         test('after a mid-roll, chapters wait until the reloaded content is ready', async ({ page }) => {
             test.slow();
             // Once the ad has started, the content media is held for 2 s when it reloads (as with a remote video)
             let holdContent = false;
-            await page.route('**/static/e2e/chapters_75s.webm*', async (route) => {
+            await page.route('**/static/media/content_60s.mp4*', async (route) => {
                 if (holdContent) {
                     await new Promise(resolve => setTimeout(resolve, 2000));
                 }
                 await route.continue().catch(() => undefined);
             });
 
-            await openCase(page, 'midroll-30');
+            await openCase(page, 'midroll-22');
             const video = page.locator('video');
             await startPlayback(page);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
-            await setVideoCurrentTime(video, 25);
+            await setVideoCurrentTime(video, 17);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part one']);
 
             await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd,
@@ -1140,7 +1142,7 @@ test.describe('chapters on the progress bar', () => {
 
             // Back once ready, at the content positions; no event on resume in the same chapter
             await page.mouse.move(0, 0);
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
             expect((await getCurrentChapter(page)).title).toBe('Part one');
             expect(await eventTitles(page)).toEqual(['Intro', 'Part one']);
         });
@@ -1156,14 +1158,20 @@ test.describe('chapters on the progress bar', () => {
                 await route.continue().catch(() => undefined);
             });
             let holdContent = false;
-            await page.route('**/static/e2e/chapters_75s.webm*', async (route) => {
+            await page.route('**/static/media/content_60s.mp4*', async (route) => {
                 if (holdContent) {
                     await new Promise(resolve => setTimeout(resolve, 2000));
                 }
                 await route.continue().catch(() => undefined);
             });
 
-            await openCase(page, 'preroll', false);
+            // The 5 s library ad is longer than the file's 5 s load timeout: use the 3 s pod ad
+            const shortAd = fs.readFileSync(path.join(__dirname, '../test/static/e2e/vast_error_playable.xml'), 'utf8')
+                .replace('/static/media/ad_5s.mp4', '/static/media/ad_pod_1of3.mp4');
+            expect(shortAd).toContain('ad_pod_1of3.mp4');
+            await page.route('**/vast_preroll_routed.xml',
+                route => route.fulfill({ status: 200, contentType: 'application/xml', body: shortAd }));
+            await openCase(page, 'preroll-routed', false);
             await page.locator(WRAPPER).click();
             await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.vastOptions,
                 undefined, { timeout: 10000 });
@@ -1212,7 +1220,7 @@ test.describe('chapters on the progress bar', () => {
 
             // Back once ready, from the first chapter
             await page.mouse.move(0, 0);
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
         });
 
@@ -1232,7 +1240,7 @@ test.describe('chapters on the progress bar', () => {
                 undefined, { timeout: 20000 });
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
             await expect(page.locator('.fluid_chapters')).toBeVisible();
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
             expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
         });
 
@@ -1278,10 +1286,10 @@ test.describe('chapters on the progress bar', () => {
 
         test('ad pod: hidden during both ads and between them, back on the content', async ({ page }) => {
             test.slow();
-            // Two 3 s ads in sequence; the second one's media gets its own URL so the switch between them is visible
-            const pod = fs.readFileSync(path.join(__dirname, '../test/static/e2e/vast_ad_pod_linear.xml'), 'utf8')
-                .replace(/(<MediaFile id="pod2"[^>]*>\s*<!\[CDATA\[\s*\/static\/e2e\/video_3s\.webm)/, '$1?pod=2');
-            expect(pod).toContain('video_3s.webm?pod=2');
+            // Two 3 s ads in sequence, each with its own media file, so the switch between them is visible
+            const pod = fs.readFileSync(path.join(__dirname, '../test/static/e2e/vast_ad_pod_linear.xml'), 'utf8');
+            expect(pod).toContain('ad_pod_1of3.mp4');
+            expect(pod).toContain('ad_pod_2of3.mp4');
             await page.route('**/vast_preroll_routed.xml',
                 route => route.fulfill({ status: 200, contentType: 'application/xml', body: pod }));
             await openCase(page, 'preroll-routed');
@@ -1289,25 +1297,25 @@ test.describe('chapters on the progress bar', () => {
 
             await recordBar(page);
             await page.locator(WRAPPER).click();
-            await page.waitForFunction(() => /video_3s\.webm\?pod=2/.test(document.querySelector('video')!.currentSrc),
+            await page.waitForFunction(() => /ad_pod_2of3/.test(document.querySelector('video')!.currentSrc),
                 undefined, { timeout: 20000 });
-            await page.waitForFunction(() => /chapters_75s/.test(document.querySelector('video')!.currentSrc) &&
+            await page.waitForFunction(() => /content_60s/.test(document.querySelector('video')!.currentSrc) &&
                 !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd, undefined, { timeout: 20000 });
             await waitForVideoToPlay(page.locator('video'));
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
             const samples = await stopRecordingBar(page);
 
-            const firstAd = samples.filter((s: any) => /video_3s\.webm$/.test(s.src));
-            const secondAd = samples.filter((s: any) => /video_3s\.webm\?pod=2$/.test(s.src));
+            const firstAd = samples.filter((s: any) => /ad_pod_1of3\.mp4$/.test(s.src));
+            const secondAd = samples.filter((s: any) => /ad_pod_2of3\.mp4$/.test(s.src));
             expect(firstAd.length).toBeGreaterThan(5);
             expect(secondAd.length).toBeGreaterThan(5);
             // The second ad's source change was seen, with the chapters still hidden
             expect(secondAd.some((s: any) => s.why === 'loadstart')).toBe(true);
-            const adSamples = samples.filter((s: any) => /video_3s\.webm/.test(s.src));
+            const adSamples = samples.filter((s: any) => /ad_pod_/.test(s.src));
             expect(adSamples.filter((s: any) => s.chaptersOn || s.holderVisible)).toEqual([]);
 
             await page.mouse.move(0, 0);
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
             expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
         });
@@ -1323,7 +1331,7 @@ test.describe('chapters on the progress bar', () => {
             await page.locator(WRAPPER).click();
             await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.vpaidAdUnit,
                 undefined, { timeout: 15000 });
-            await page.waitForFunction(() => /chapters_75s/.test(document.querySelector('video')!.currentSrc) &&
+            await page.waitForFunction(() => /content_60s/.test(document.querySelector('video')!.currentSrc) &&
                 !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd, undefined, { timeout: 20000 });
             await waitForVideoToPlay(page.locator('video'));
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
@@ -1336,7 +1344,7 @@ test.describe('chapters on the progress bar', () => {
             expect(samples[samples.length - 1].ad).toBe(false);
 
             await page.mouse.move(0, 0);
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
             expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
         });
@@ -1354,11 +1362,11 @@ test.describe('chapters on the progress bar', () => {
 
             // Non-linear: the content plays with its chapters
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
-            await expectGapsAt(page, [20, 40, 60]);
+            await expectGapsAt(page, [15, 30, 45]);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
 
             await recordBar(page);
-            // The creative turns itself linear (AdLinearChange) and plays its own 3 s video in the player
+            // The creative turns itself linear (AdLinearChange) and plays its own 5 s video in the player
             await page.evaluate(() => (window as any).fluidPlayerDebug[0].internals.vpaidAdUnit.linearButtonClick_());
             expect(await isPlayingAd(page)).toBe(true);
             await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
@@ -1367,8 +1375,14 @@ test.describe('chapters on the progress bar', () => {
             // The played bar shows the ad colour, not the content's painted over it
             const adColour = await page.evaluate(() => {
                 const current = document.querySelector('.fluid_controls_currentprogress') as HTMLElement;
+                // The inline colour as the engine computes it ('white' and 'rgb(255, 255, 255)' are the same colour)
+                const probe = document.createElement('div');
+                probe.style.backgroundColor = current.style.backgroundColor;
+                document.body.appendChild(probe);
+                const inline = current.style.backgroundColor && getComputedStyle(probe).backgroundColor;
+                probe.remove();
                 return {
-                    inline: current.style.backgroundColor,
+                    inline,
                     computed: getComputedStyle(current).backgroundColor,
                     before: getComputedStyle(current, '::before').content,
                 };
@@ -1377,23 +1391,23 @@ test.describe('chapters on the progress bar', () => {
             expect(adColour.computed).toBe(adColour.inline);
             expect(adColour.before).toBe('none');
 
-            await hoverAt(page, 50);
+            await hoverAt(page, 37.5);
             await page.waitForTimeout(200);
             await expect(title(page)).toBeHidden();
 
             // The ad's video ends, AdStopped, the content resumes with its chapters
-            await page.waitForFunction(() => /chapters_75s/.test(document.querySelector('video')!.currentSrc) &&
+            await page.waitForFunction(() => /content_60s/.test(document.querySelector('video')!.currentSrc) &&
                 !(window as any).fluidPlayerDebug[0].internals.isCurrentlyPlayingAd, undefined, { timeout: 20000 });
             await waitForVideoToPlay(page.locator('video'));
             await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
             const samples = await stopRecordingBar(page);
-            const linearSamples = samples.filter((s: any) => s.vpaidLinear || /video_3s\.webm/.test(s.src));
+            const linearSamples = samples.filter((s: any) => s.vpaidLinear || /ad_5s\.mp4/.test(s.src));
             expect(linearSamples.length).toBeGreaterThan(5);
             expect(linearSamples.filter((s: any) => s.chaptersOn || s.holderVisible)).toEqual([]);
 
             await page.mouse.move(0, 0);
-            await expectGapsAt(page, [20, 40, 60]);
-            await hoverAt(page, 50);
+            await expectGapsAt(page, [15, 30, 45]);
+            await hoverAt(page, 37.5);
             await expect(title(page)).toHaveText('Part two');
             expect((await chapterEvents(page)).every((event: any) => !event.isAd)).toBe(true);
             expect(await eventTitles(page)).toEqual(['Intro']);
@@ -1406,8 +1420,8 @@ test.describe('chapters on the progress bar', () => {
         await expect(page.locator('.fluid_nonLinear_ad')).toBeVisible({ timeout: 15000 });
 
         await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
-        await expectGapsAt(page, [20, 40, 60]);
-        await hoverAt(page, 50);
+        await expectGapsAt(page, [15, 30, 45]);
+        await hoverAt(page, 37.5);
         await expect(title(page)).toHaveText('Part two');
     });
 
@@ -1448,22 +1462,22 @@ test.describe('chapters on the progress bar', () => {
         test('getCurrentChapter follows the content time', async ({ page }) => {
             await openCase(page, 'file');
 
-            const titlesAt = [[5, 'Intro'], [25, 'Part one'], [45, 'Part two'], [65, 'Credits']] as const;
+            const titlesAt = [[5, 'Intro'], [18, 'Part one'], [34, 'Part two'], [50, 'Credits']] as const;
             for (const [second, expected] of titlesAt) {
                 await seekPaused(page, second);
                 expect((await getCurrentChapter(page))?.title, `${second}s`).toBe(expected);
             }
 
             // By playback
-            await seekPaused(page, 18);
+            await seekPaused(page, 13);
             await startPlayback(page);
-            await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement).currentTime > 20.5,
+            await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement).currentTime > 15.5,
                 undefined, { timeout: 10000 });
             expect((await getCurrentChapter(page))?.title).toBe('Part one');
 
             // In an untitled stretch
             await openCase(page, 'no-end');
-            await seekPaused(page, 55);
+            await seekPaused(page, 41);
             expect(await getCurrentChapter(page)).toBeNull();
         });
 
@@ -1524,20 +1538,20 @@ test.describe('chapters on the progress bar', () => {
                 if (paused) {
                     await page.locator('.fluid_button_pause').click();
                 }
-                await setVideoCurrentTime(video, 15);
+                await setVideoCurrentTime(video, 10);
                 await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
 
-                // Click at 0:50
-                await clickBarAt(page, 50);
+                // Click at 0:36
+                await clickBarAt(page, 36);
                 await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part two']);
 
-                // Right arrow from 0:15 to 0:25
-                await setVideoCurrentTime(video, 15);
+                // Right arrow from 0:10 to 0:20
+                await setVideoCurrentTime(video, 10);
                 await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part two', 'Intro']);
                 await page.keyboard.press('ArrowRight');
                 await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part two', 'Intro', 'Part one']);
 
-                // "8" jumps to 80 % (1:00)
+                // "8" jumps to 80 % (0:48)
                 await page.keyboard.press('8');
                 await expect.poll(() => eventTitles(page))
                     .toEqual(['Intro', 'Part two', 'Intro', 'Part one', 'Credits']);
@@ -1546,7 +1560,7 @@ test.describe('chapters on the progress bar', () => {
                 await setVideoCurrentTime(video, 22);
                 await expect.poll(() => eventTitles(page))
                     .toEqual(['Intro', 'Part two', 'Intro', 'Part one', 'Credits', 'Part one']);
-                await setVideoCurrentTime(video, 30);
+                await setVideoCurrentTime(video, 25);
                 await page.waitForTimeout(700);
                 expect(await eventTitles(page), paused ? 'paused' : 'playing')
                     .toEqual(['Intro', 'Part two', 'Intro', 'Part one', 'Credits', 'Part one']);
@@ -1559,25 +1573,25 @@ test.describe('chapters on the progress bar', () => {
             await seekPaused(page, 5);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
 
-            for (const second of [5, 25, 45, 55, 65, 30, 10]) {
+            for (const second of [5, 20, 35, 40, 50, 25, 10]) {
                 await hoverAt(page, second);
             }
             await page.waitForTimeout(300);
             expect(await eventTitles(page)).toEqual(['Intro']);
             await page.mouse.move(0, 0);
 
-            await seekPaused(page, 48);
+            await seekPaused(page, 35);
             await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part two']);
             await startPlayback(page);
             await setPlaybackRate(page, 2);
-            await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement).currentTime > 61,
+            await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement).currentTime > 46,
                 undefined, { timeout: 20000 });
             await page.waitForTimeout(300);
 
             expect(await eventTitles(page)).toEqual(['Intro', 'Part two', null, 'Credits']);
             const events = await chapterEvents(page);
-            expect(events[2].time).toBeGreaterThanOrEqual(50);
-            expect(events[3].time).toBeGreaterThanOrEqual(60);
+            expect(events[2].time).toBeGreaterThanOrEqual(38);
+            expect(events[3].time).toBeGreaterThanOrEqual(45);
         });
     });
 });
