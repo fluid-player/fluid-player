@@ -1,0 +1,14 @@
+[
+    {"id": 1, "title": "Next list 1", "thumbnailUrl": "/static/media/thumbnails/suggested_01.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 2, "title": "Next list 2", "thumbnailUrl": "/static/media/thumbnails/suggested_02.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 3, "title": "Next list 3", "thumbnailUrl": "/static/media/thumbnails/suggested_03.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 4, "title": "Next list 4", "thumbnailUrl": "/static/media/thumbnails/suggested_04.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 5, "title": "Next list 5", "thumbnailUrl": "/static/media/thumbnails/suggested_05.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 6, "title": "Next list 6", "thumbnailUrl": "/static/media/thumbnails/suggested_06.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 7, "title": "Next list 7", "thumbnailUrl": "/static/media/thumbnails/suggested_07.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 8, "title": "Next list 8", "thumbnailUrl": "/static/media/thumbnails/suggested_08.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 9, "title": "Next list 9", "thumbnailUrl": "/static/media/thumbnails/suggested_09.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 10, "title": "Next list 10", "thumbnailUrl": "/static/media/thumbnails/suggested_10.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 11, "title": "Next list 11", "thumbnailUrl": "/static/media/thumbnails/suggested_11.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]},
+    {"id": 12, "title": "Next list 12", "thumbnailUrl": "/static/media/thumbnails/suggested_12.jpg", "sources": [{"url": "/static/media/content_360_30s.mp4", "mimeType": "video/mp4", "resolution": "360p"}]}
+]
