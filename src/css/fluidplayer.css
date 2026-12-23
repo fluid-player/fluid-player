@@ -844,7 +844,8 @@ _:-ms-lang(x),
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container:hover .fluid_controls_progress,
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container:hover .fluid_controls_buffered,
-.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container:hover .fluid_controls_ad_markers_holder {
+.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container:hover .fluid_controls_ad_markers_holder,
+.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container:hover .fluid_chapters {
     margin-top: -1px;
     height: 5px;
 }
@@ -892,6 +893,119 @@ _:-ms-lang(x),
     background-color: #FFCC00;
     height: 100%;
     width: 6px;
+}
+
+/* Chapters (layoutControls.chapters) */
+.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container .fluid_chapters {
+    position: absolute;
+    top: 5px;
+    width: 100%;
+    height: 3px;
+    z-index: 2;
+    pointer-events: none;
+}
+
+/* Transparent by default, so publishers can colour the gaps with a plain .fluid_chapter_gap rule */
+.fluid_video_wrapper .fluid_chapters .fluid_chapter_gap {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    width: 2px;
+    margin-left: -1px;
+    pointer-events: none;
+}
+
+.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container .fluid_chapter_title {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    color: #ffffff;
+    font-size: 13px;
+    line-height: 18px;
+    font-family: -apple-system, BlinkMacSystemFont, 'segoe ui', roboto, oxygen-sans, ubuntu, cantarell, 'helvetica neue', 'arial', sans-serif, 'apple color emoji', 'segoe ui emoji', 'segoe ui symbol';
+    font-weight: normal;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background-color: rgba(0, 0, 0, 0.85);
+    border-radius: 1px;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container .fluid_chapter_title.fluid_chapter_title_on_thumbnail {
+    text-align: center;
+    background-color: rgba(0, 0, 0, 0.6);
+}
+
+/*
+ * The gaps are cut into the track, played and buffered bars with a mask. The track and played colours are painted by
+ * ::before pseudo-elements, so the knob (a child of the played bar) is never masked. 100cqw is the progress bar's
+ * width, so the played and buffered masks line up with the track whatever their own width.
+ */
+@supports (container-type: inline-size) and ((mask-image: none) or (-webkit-mask-image: none)) {
+    .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on {
+        container-type: inline-size;
+    }
+
+    .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress {
+        background-color: transparent;
+    }
+
+    .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        background-color: rgba(255, 255, 255, 0.25);
+        -webkit-mask-image: var(--fluid-chapters-mask);
+        mask-image: var(--fluid-chapters-mask);
+    }
+
+    .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress .fluid_controls_currentprogress {
+        background-color: transparent !important;
+    }
+
+    .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress .fluid_controls_currentprogress::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        background-color: var(--fluid-chapters-played, #ffffff);
+        -webkit-mask-image: var(--fluid-chapters-mask);
+        mask-image: var(--fluid-chapters-mask);
+        -webkit-mask-size: 100cqw 100%;
+        mask-size: 100cqw 100%;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: 0 0;
+        mask-position: 0 0;
+    }
+
+    .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_buffered {
+        -webkit-mask-image: var(--fluid-chapters-mask);
+        mask-image: var(--fluid-chapters-mask);
+        -webkit-mask-size: 100cqw 100%;
+        mask-size: 100cqw 100%;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: 0 0;
+        mask-position: 0 0;
+    }
+}
+
+/* Without container units or masks (e.g. iOS before 16) the bars stay whole and the gaps are painted dark instead */
+@supports not ((container-type: inline-size) and ((mask-image: none) or (-webkit-mask-image: none))) {
+    .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_chapters .fluid_chapter_gap {
+        background-color: rgba(0, 0, 0, 0.6);
+    }
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_right .fluid_control_volume_container {

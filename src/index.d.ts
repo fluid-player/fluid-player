@@ -25,6 +25,13 @@ declare type OnMiniPlayerToggle =
         isToggledOn: boolean
     }>, additionalInfo: AdditionalEventInfo) => void) => void;
 
+declare type ChapterInput = { startTime: number; endTime?: number; title: string };
+declare type Chapter = { index: number; title: string; startTime: number; endTime: number };
+declare type OnChapterChange =
+    (event: 'chapterChange', callback: (event: CustomEvent<{
+        chapter: Chapter | null
+    }>, additionalInfo: AdditionalEventInfo) => void) => void;
+
 declare interface FluidPlayerInstance {
     play: () => void;
     pause: () => void;
@@ -38,8 +45,10 @@ declare interface FluidPlayerInstance {
     destroy: () => void;
     dashInstance: () => any | null;
     hlsInstance: () => any | null;
+    getChapters: () => Chapter[];
+    getCurrentChapter: () => Chapter | null;
     on: OnPlay & OnPlaying & OnPause & OnEnded & OnSeeked & OnTheaterModeOn & OnTheaterModeOff & OnTimeUpdate &
-        OnMiniPlayerToggle;
+        OnMiniPlayerToggle & OnChapterChange;
 }
 
 declare interface LayoutControls {
@@ -73,6 +82,10 @@ declare interface LayoutControls {
         animated: boolean;
     }>;
     timelinePreview: VTTPreviewOptions | StaticPreviewOptions;
+    chapters: null | Partial<{
+        file: string | null;
+        list: ChapterInput[] | null;
+    }>;
     htmlOnPauseBlock: Partial<{
         html: string | null;
         height: number | null;

@@ -265,6 +265,9 @@ export default function (playerInstance, options) {
         playerInstance.backupMainVideoContentTime(adListId.split('_')[0]);
         playerInstance.isCurrentlyPlayingAd = true;
 
+        // The progress bar shows the ad's timeline now; switchToMainVideo shows the chapters again when the ad ends
+        playerInstance.hideChapters();
+
         if (closeBtn) {
             closeBtn.remove();
         }
