@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E with VAST ViewableImpression</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        body {
+            margin: 0;
+        }
+
+        #fluid-player-e2e-case {
+            width: 640px;
+            height: 360px;
+        }
+
+        /* Room to scroll the player fully or partly out of the viewport */
+        .spacer {
+            height: 2000px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="spacer"></div>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" title="content" type="video/mp4"/>
+</video>
+
+<div class="spacer"></div>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // ?wrapper=1 loads the same ad through a wrapper that has its own ViewableImpression
+    var wrapper = new URLSearchParams(window.location.search).has('wrapper');
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        vastOptions: {
+            adList: [
+                {
+                    roll: 'preRoll',
+                    vastTag: '/static/e2e/vast_viewable_impression' + (wrapper ? '_wrapper' : '') + '.xml',
+                },
+            ]
+        },
+    });
+</script>
+
+</body>
+</html>
