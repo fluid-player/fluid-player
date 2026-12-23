@@ -16,7 +16,7 @@ test.describe('timeline thumbnail preview', () => {
 
     const preview = (page: Page) => page.locator('.fluid_timeline_preview_container');
 
-    // Hover the progress bar at a given time (in seconds) of the 30s video
+    // Hover the progress bar at a given time (in seconds) of the 60s video
     const hoverAtTime = async (page: Page, second: number) => {
         // The initial play button overlay intercepts element hovers, so move by coordinates
         const videoBox = (await page.locator('#fluid-player-e2e-case').boundingBox())!;
@@ -34,36 +34,37 @@ test.describe('timeline thumbnail preview', () => {
 
     test('should load one thumbnail cue per vtt entry with sprite coordinates', async ({ page }) => {
         const first = await page.evaluate(() => (window as any).fluidPlayerDebug?.[0]?.internals.timelinePreviewData[0]);
-        expect(first).toMatchObject({ startTime: 0, endTime: 0.5, x: 0, y: 0, w: 200, h: 84 });
-        expect(first.image).toContain('/static/thumbnails.jpg');
+        expect(first).toMatchObject({ startTime: 0, endTime: 2, x: 0, y: 0, w: 160, h: 90 });
+        expect(first.image).toContain('/static/media/timeline/sprite.jpg');
     });
 
     test('should show the sprite region matching the hovered time', async ({ page }) => {
-        // 10.25s falls in the cue 10.0 --> 10.5, i.e. the 21st sprite tile (x = 20 * 200)
-        await hoverAtTime(page, 10.25);
+        // 11s falls in the cue 10 --> 12, the 6th tile of the sprite's first row (x = 5 * 160)
+        await hoverAtTime(page, 11);
 
         await expect(preview(page)).toBeVisible();
-        await expect(preview(page)).toHaveCSS('width', '200px');
-        await expect(preview(page)).toHaveCSS('height', '84px');
-        await expect(preview(page)).toHaveCSS('background-position', '-4000px 0px');
-        await expect(preview(page)).toHaveCSS('background-image', /thumbnails\.jpg/);
+        await expect(preview(page)).toHaveCSS('width', '160px');
+        await expect(preview(page)).toHaveCSS('height', '90px');
+        await expect(preview(page)).toHaveCSS('background-position', '-800px 0px');
+        await expect(preview(page)).toHaveCSS('background-image', /sprite\.jpg/);
     });
 
     test('should update the thumbnail when the hover position changes', async ({ page }) => {
-        await hoverAtTime(page, 5.25);
-        await expect(preview(page)).toHaveCSS('background-position', '-2000px 0px');
+        await hoverAtTime(page, 5);
+        await expect(preview(page)).toHaveCSS('background-position', '-320px 0px');
 
-        await hoverAtTime(page, 20.25);
-        await expect(preview(page)).toHaveCSS('background-position', '-8000px 0px');
+        // 21s is the 11th tile: second row, fifth column
+        await hoverAtTime(page, 21);
+        await expect(preview(page)).toHaveCSS('background-position', '-640px -90px');
     });
 
     test('should center the thumbnail on the mouse position', async ({ page }) => {
-        const box = await hoverAtTime(page, 10.25);
+        const box = await hoverAtTime(page, 11);
         await expect(preview(page)).toBeVisible();
 
         const previewBox = (await preview(page).boundingBox())!;
         const centerX = previewBox.x + previewBox.width / 2;
-        expect(Math.abs(centerX - (box.x + box.width * (10.25 / 30)))).toBeLessThanOrEqual(2);
+        expect(Math.abs(centerX - (box.x + box.width * (11 / 60)))).toBeLessThanOrEqual(2);
     });
 
     test('should keep the thumbnail inside the progress bar at both ends', async ({ page }) => {
@@ -113,7 +114,7 @@ test.describe('timeline thumbnail preview', () => {
     });
 
     test('should hide the thumbnail when the mouse leaves the progress bar', async ({ page }) => {
-        await hoverAtTime(page, 10.25);
+        await hoverAtTime(page, 11);
         await expect(preview(page)).toBeVisible();
 
         await page.mouse.move(0, 0);
@@ -121,7 +122,7 @@ test.describe('timeline thumbnail preview', () => {
     });
 
     test('should not play or seek the video just by hovering', async ({ page }) => {
-        await hoverAtTime(page, 20.25);
+        await hoverAtTime(page, 21);
         await expect(preview(page)).toBeVisible();
 
         const state = await page.locator('#fluid-player-e2e-case').evaluate((v: HTMLVideoElement) => ({

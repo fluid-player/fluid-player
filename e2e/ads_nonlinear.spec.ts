@@ -44,7 +44,7 @@ test.describe('VAST non-linear (overlay) ad', () => {
         await waitForVideoToPlay(video);
 
         await expect(overlayImg).toBeVisible();
-        await expect(overlayImg).toHaveAttribute('src', /\/static\/logo\.png$/);
+        await expect(overlayImg).toHaveAttribute('src', /\/static\/media\/banner_480x90\.png$/);
 
         // VAST dimensions (480x90) are applied to the creative
         await expect(overlayImg).toHaveAttribute('width', '480');
@@ -54,7 +54,7 @@ test.describe('VAST non-linear (overlay) ad', () => {
 
         // Content keeps playing underneath the overlay; non-linear ads don't replace the video
         const videoSrc = await video.evaluate((v) => (v as HTMLVideoElement).currentSrc);
-        expect(videoSrc).toContain('nonlinear_content.webm');
+        expect(videoSrc).toContain('content_60s.mp4');
         expect(await video.evaluate((v) => (v as HTMLVideoElement).paused)).toBe(false);
 
         // Impression is tracked exactly once

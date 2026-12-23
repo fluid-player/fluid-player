@@ -515,6 +515,9 @@ export default function (playerInstance, options) {
         const vpaidJsScriptElement = document.createElement('script');
         vpaidJsScriptElement.src = vpaidJsUrl;
 
+        // Firefox replaces a new iframe's document right after insertion, which would drop the script below
+        vpaidIframe.contentDocument.open();
+        vpaidIframe.contentDocument.close();
         vpaidIframe.contentWindow.document.head.append(vpaidJsScriptElement);
 
         // set interval with timeout
