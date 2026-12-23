@@ -1,0 +1,31 @@
+<VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vast4.xsd" version="4.2">
+    <!-- No width, height or minSuggestedDuration on purpose: the player has to use its own fallbacks -->
+    <Ad id="nonlinear-no-dimensions">
+        <InLine>
+            <AdSystem version="4.0">Test</AdSystem>
+            <AdTitle>NonLinear without dimensions</AdTitle>
+            <Impression id="Impression-ID">
+                <![CDATA[ http://www.example.com/nonlinear/impression ]]>
+            </Impression>
+            <Creatives>
+                <Creative id="1" sequence="1">
+                    <NonLinearAds>
+                        <TrackingEvents>
+                            <Tracking event="start">http://www.example.com/nonlinear/start</Tracking>
+                            <Tracking event="complete">http://www.example.com/nonlinear/complete</Tracking>
+                            <Tracking event="close">http://www.example.com/nonlinear/close</Tracking>
+                        </TrackingEvents>
+                        <NonLinear>
+                            <StaticResource creativeType="image/jpeg">
+                                <![CDATA[ /static/media/banner_728x90.jpg ]]>
+                            </StaticResource>
+                            <NonLinearClickThrough>
+                                <![CDATA[ http://www.example.com/nonlinear-landing ]]>
+                            </NonLinearClickThrough>
+                        </NonLinear>
+                    </NonLinearAds>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+</VAST>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E with VAST NonLinear display options</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" title="content" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // ?vastTag=...&vAlign=top&size=468x60&nonLinearDuration=3 sets these options on the preRoll
+    var ad = { roll: 'preRoll', vastTag: '/static/vast_nonlinear_e2e.xml' };
+
+    new URLSearchParams(window.location.search).forEach(function (value, name) {
+        ad[name] = name === 'nonLinearDuration' ? Number(value) : value;
+    });
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        vastOptions: {
+            adList: [ad]
+        },
+    });
+</script>
+
+</body>
+</html>
