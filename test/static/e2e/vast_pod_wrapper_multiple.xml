@@ -1,0 +1,9 @@
+<VAST version="4.0">
+    <Ad id="wrapper">
+        <Wrapper allowMultipleAds="true">
+            <AdSystem version="1">Test</AdSystem>
+            <VASTAdTagURI><![CDATA[ /static/e2e/vast_pod_three_ads.xml ]]></VASTAdTagURI>
+            <Impression><![CDATA[ /e2e-track/wrapper/impression ]]></Impression>
+        </Wrapper>
+    </Ad>
+</VAST>

@@ -1,0 +1,40 @@
+<VAST version="4.0">
+    <Ad id="pod1" sequence="1">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>pod1</AdTitle>
+            <Impression><![CDATA[ /e2e-track/pod1/impression ]]></Impression>
+            <Creatives>
+                <Creative id="pod1">
+                    <Linear>
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="complete"><![CDATA[ /e2e-track/pod1/complete ]]></Tracking>
+                        </TrackingEvents>
+                        <MediaFiles>
+                            <MediaFile delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_pod_1of3.mp4 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+    <Ad id="overlay" sequence="2">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>overlay</AdTitle>
+            <Impression><![CDATA[ /e2e-track/overlay/impression ]]></Impression>
+            <Creatives>
+                <Creative id="overlay">
+                    <NonLinearAds>
+                        <NonLinear width="480" height="90" minSuggestedDuration="00:00:05">
+                            <StaticResource creativeType="image/png"><![CDATA[ /static/media/banner_480x90.png ]]></StaticResource>
+                        </NonLinear>
+                    </NonLinearAds>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+</VAST>
