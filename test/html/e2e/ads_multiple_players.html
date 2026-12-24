@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <meta content="ie=edge" http-equiv="X-UA-Compatible">
+    <title>E2E two players with ads</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #first, #second {
+            width: 540px;
+            height: 304px;
+        }
+    </style>
+</head>
+<body>
+
+<video id="first">
+    <source src="/static/media/content_60s.mp4" title="content" type="video/mp4"/>
+</video>
+
+<video id="second">
+    <source src="/static/media/content_360_30s.mp4" title="content" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // The ads of each player, for example: ?first=[{"roll":"preRoll","vastTag":"<path>"}]&second=[]
+    var params = new URLSearchParams(location.search);
+
+    function createPlayer(id) {
+        return fluidPlayer(id, {
+            vastOptions: {
+                allowVPAID: true,
+                adList: JSON.parse(params.get(id) || '[]'),
+            },
+        });
+    }
+
+    var firstInstance = createPlayer('first');
+    var secondInstance = createPlayer('second');
+</script>
+
+</body>
+</html>
