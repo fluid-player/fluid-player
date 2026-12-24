@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <meta content="ie=edge" http-equiv="X-UA-Compatible">
+    <title>E2E VAST requests and request hooks</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" title="360p" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?ads=[{"roll":"preRoll","vastTag":"<url>"}]&withCredentials=false&header=<value>
+    // subtitles, thumbnails and suggestedVideos take the URL of their file
+    var params = new URLSearchParams(location.search);
+    var video = document.getElementById('fluid-player-e2e-case');
+
+    if (params.has('subtitles')) {
+        var track = document.createElement('track');
+        track.kind = 'metadata';
+        track.label = 'English';
+        track.srclang = 'en';
+        track.src = params.get('subtitles');
+        track.default = true;
+        video.appendChild(track);
+    }
+
+    // One entry per hook call, in order. The URL of a request is only known once it is finished
+    var hookCalls = [];
+    function logHook(name, request) {
+        var call = { name: name, readyState: request.readyState, url: null };
+        hookCalls.push(call);
+        request.addEventListener('loadend', function () {
+            call.url = request.responseURL;
+        });
+    }
+
+    var layoutControls = { subtitlesEnabled: params.has('subtitles') };
+    if (params.has('thumbnails')) {
+        layoutControls.timelinePreview = { file: params.get('thumbnails'), type: 'VTT' };
+    }
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: layoutControls,
+        suggestedVideos: { configUrl: params.get('suggestedVideos') },
+        vastOptions: {
+            adList: JSON.parse(params.get('ads') || '[]'),
+        },
+        onBeforeXMLHttpRequestOpen: function (request) {
+            logHook('onBeforeXMLHttpRequestOpen', request);
+        },
+        onBeforeXMLHttpRequest: function (request) {
+            logHook('onBeforeXMLHttpRequest', request);
+            if (params.get('withCredentials') === 'false') {
+                request.withCredentials = false;
+            }
+            if (params.has('header')) {
+                request.setRequestHeader('X-E2E-Token', params.get('header'));
+            }
+        },
+    });
+</script>
+
+</body>
+</html>
