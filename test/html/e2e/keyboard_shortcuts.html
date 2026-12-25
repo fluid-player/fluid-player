@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Keyboard shortcuts</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 800px;
+            /* Without a height, the size depends on whether the video has loaded before the player starts */
+            height: 450px;
+        }
+
+        /* Makes the page long enough to scroll with the keyboard */
+        #below-player {
+            height: 3000px;
+        }
+    </style>
+</head>
+<body>
+
+<label>Search <input id="search" type="text"></label>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+</video>
+
+<div id="below-player">Page content below the player</div>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // JSON in the URL: ?layout={"keyboardControl":false} sets layoutControls. ?vastTag=<path> adds a preRoll
+    var params = new URLSearchParams(window.location.search);
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: JSON.parse(params.get('layout') || '{}'),
+        vastOptions: {
+            adList: params.has('vastTag') ? [{ roll: 'preRoll', vastTag: params.get('vastTag') }] : []
+        }
+    });
+</script>
+
+</body>
+</html>
