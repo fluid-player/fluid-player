@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Logo</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 800px;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // JSON in the URL: ?logo={"position":"top right"} adds logo options (null for no logo),
+    // ?controlBar={"autoHide":true} sets the control bar options, ?ads=[{"roll":"preRoll"}] adds ads
+    var params = new URLSearchParams(window.location.search);
+    var logo = JSON.parse(params.get('logo') || '{}');
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: {
+            controlBar: JSON.parse(params.get('controlBar') || '{"autoHide":false}'),
+            logo: logo ? Object.assign({ imageUrl: '/static/media/logo.png' }, logo) : {}
+        },
+        vastOptions: {
+            allowVPAID: true,
+            adList: JSON.parse(params.get('ads') || '[]').map(function (ad) {
+                return Object.assign({ vastTag: '/static/vast_linear_e2e.xml' }, ad);
+            })
+        }
+    });
+</script>
+
+</body>
+</html>
