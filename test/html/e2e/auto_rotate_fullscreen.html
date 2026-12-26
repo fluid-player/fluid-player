@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Fullscreen when rotating the device</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            /* Fits on a phone, both in portrait and in landscape */
+            width: 320px;
+            height: 180px;
+        }
+
+        /* Makes the page long enough to scroll the player out of view */
+        #below-player {
+            height: 3000px;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+</video>
+
+<div id="below-player">Page content below the player</div>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // JSON in the URL: ?layout={"autoRotateFullScreen":true} sets layoutControls. ?vastTag=<path> adds a preRoll
+    var params = new URLSearchParams(window.location.search);
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: JSON.parse(params.get('layout') || '{}'),
+        vastOptions: {
+            adList: params.has('vastTag') ? [{ roll: 'preRoll', vastTag: params.get('vastTag') }] : []
+        }
+    });
+</script>
+
+</body>
+</html>
