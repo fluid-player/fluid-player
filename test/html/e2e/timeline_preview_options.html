@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E2E: timeline thumbnail options</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style>
+        #fluid-player-e2e-case {
+            width: 90%;
+            height: 450px;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case"></video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?preview={"type":"VTT","file":"<path>"}&ads=[{"roll":"preRoll","vastTag":"<path>"}]&type=application/dash%2Bxml&src=<path>
+    var params = new URLSearchParams(location.search);
+    var source = document.createElement('source');
+    source.src = params.get('src') || '/static/media/content_60s.mp4';
+    source.type = params.get('type') || 'video/mp4';
+    document.getElementById('fluid-player-e2e-case').appendChild(source);
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: {
+            timelinePreview: JSON.parse(params.get('preview')),
+        },
+        vastOptions: {
+            adList: JSON.parse(params.get('ads') || '[]'),
+        },
+    });
+</script>
+
+</body>
+</html>
