@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E2E: preload option</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style>
+        #fluid-player-e2e-case {
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case"></video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?content=hls&layout={"preload":"none"}&hlsConfig={"autoStartLoad":false}&adList=[{"roll":"preRoll","vastTag":"<path>"}]
+    var params = new URLSearchParams(location.search);
+    var sources = {
+        mp4: { src: '/static/media/content_60s.mp4', type: 'video/mp4' },
+        hls: { src: '/static/media/stream/master.m3u8', type: 'application/x-mpegURL' },
+        dash: { src: '/static/media/stream/manifest.mpd', type: 'application/dash+xml' },
+    };
+    document.getElementById('fluid-player-e2e-case')
+        .appendChild(Object.assign(document.createElement('source'), sources[params.get('content') || 'mp4']));
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: JSON.parse(params.get('layout') || '{}'),
+        hls: {
+            // Use hls.js, also in browsers that can play HLS themselves
+            overrideNative: true,
+        },
+        modules: {
+            configureHls: function (options) {
+                return Object.assign({}, options, JSON.parse(params.get('hlsConfig') || '{}'));
+            },
+        },
+        vastOptions: {
+            adList: JSON.parse(params.get('adList') || '[]'),
+        },
+    });
+</script>
+
+</body>
+</html>
