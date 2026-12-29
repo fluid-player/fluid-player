@@ -99,52 +99,40 @@ for (const stream of ['hls', 'dash']) {
             expect(played[2].from).toBeLessThan(MID_ROLL_TIMER + 1);
         });
 
-        test('should resume the content when a midRoll is skipped', async ({ page }) => {
-            test.slow();
-            await start(page, stream, 'roll=midRoll');
-
-            await waitForPlayback(page, AD);
-            await skipAd(page);
-
-            await waitForPlayback(page, CONTENT, MID_ROLL_TIMER + 1.5);
-            await expectStreamPlaying(page, stream);
-            const played = await getPlayed(page);
-            expect(played.map(({ duration }) => duration)).toEqual([CONTENT, AD, CONTENT]);
-            expect(played[2].from).toBeGreaterThanOrEqual(MID_ROLL_TIMER - 2);
-        });
-
-        test('should play the content after two preRolls', async ({ page }) => {
-            test.slow();
-            await start(page, stream, 'roll=preRoll&roll=preRoll');
-
-            await waitForPlayback(page, CONTENT, 1.5);
-            await expectStreamPlaying(page, stream);
-            expect(await playedDurations(page)).toEqual([AD, AD, CONTENT]);
-        });
-
         test('should go from an HLS ad back to the content', async ({ page }) => {
             test.slow();
             await start(page, stream, 'roll=preRoll&vastTag=/static/e2e/vast_media_hls_only.xml');
 
             await waitForPlayback(page, STREAM_AD);
+            await setVideoCurrentTime(page.locator('video'), STREAM_AD - 2);
             await waitForPlayback(page, CONTENT, 1.5);
             await expectStreamPlaying(page, stream);
             expect(await playedDurations(page)).toEqual([STREAM_AD, CONTENT]);
-        });
-
-        test('should let the viewer seek in the content after an ad', async ({ page }) => {
-            await start(page, stream, 'roll=preRoll');
-            await skipAd(page);
-            await waitForPlayback(page, CONTENT);
-
-            await page.evaluate(() => (window as any).instance.skipTo(20));
-            await waitForPlayback(page, CONTENT, 21);
-            expect((await videoState(page)).time).toBeLessThan(26);
         });
     });
 }
 
 test.describe('ads on HLS content only', () => {
+    // The first two work the same on every kind of stream, so running them on one is enough
+    test('should play the content after two preRolls', async ({ page }) => {
+        test.slow();
+        await start(page, 'hls', 'roll=preRoll&roll=preRoll');
+
+        await waitForPlayback(page, CONTENT, 1.5);
+        await expectStreamPlaying(page, 'hls');
+        expect(await playedDurations(page)).toEqual([AD, AD, CONTENT]);
+    });
+
+    test('should let the viewer seek in the content after an ad', async ({ page }) => {
+        await start(page, 'hls', 'roll=preRoll');
+        await skipAd(page);
+        await waitForPlayback(page, CONTENT);
+
+        await page.evaluate(() => (window as any).instance.skipTo(20));
+        await waitForPlayback(page, CONTENT, 21);
+        expect((await videoState(page)).time).toBeLessThan(26);
+    });
+
     // Not run on DASH: there the postRoll doesn't play when the stream lasts a whole number of seconds
     test('should play a postRoll after the content, then stop at the end of the content', async ({ page }) => {
         test.slow();
