@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>HTML block on pause</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 800px;
+        }
+
+        .pause-promo {
+            width: 100%;
+            height: 100%;
+            background: #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // ?block={"html":"..."} replaces the HTML block (null for no block), ?ads=[{"roll":"preRoll"}] adds ads (JSON)
+    var params = new URLSearchParams(window.location.search);
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: {
+            controlBar: { autoHide: false },
+            htmlOnPauseBlock: params.has('block') ? JSON.parse(params.get('block')) || {} : {
+                html: '<div class="pause-promo">Paused <a href="/static/media/logo.png" target="_blank">Offer</a></div>',
+                width: 300,
+                height: 200
+            }
+        },
+        vastOptions: {
+            adList: JSON.parse(params.get('ads') || '[]').map(function (ad) {
+                return Object.assign({ vastTag: '/static/vast_linear_e2e.xml' }, ad);
+            })
+        }
+    });
+</script>
+
+</body>
+</html>
