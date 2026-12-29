@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <meta content="ie=edge" http-equiv="X-UA-Compatible">
+    <title>E2E with ad text, CTA and skip button positions</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+</head>
+<body>
+
+<!--
+    URL parameters, all optional:
+    skippable=false   use the ad without a skipoffset
+    adText            text of the ad (default "Advertisement")
+    adTextPosition    left out of the options when missing, so the default applies
+    ctaPosition       same, or "none" for no call to action
+    width, height     size of the player in px (default 640x360)
+-->
+<video id="fluid-player-e2e-case" muted>
+    <source src="/static/media/content_60s.mp4" title="360p" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    var params = new URLSearchParams(window.location.search);
+
+    // Explicit size: the positions must not depend on when the metadata loads
+    var video = document.getElementById('fluid-player-e2e-case');
+    video.style.width = (Number(params.get('width')) || 640) + 'px';
+    video.style.height = (Number(params.get('height')) || 360) + 'px';
+
+    var roll = {
+        roll: 'preRoll',
+        vastTag: params.get('skippable') === 'false'
+            ? '/static/e2e/vast_text_overlap_nonskippable.xml'
+            : '/static/e2e/vast_text_overlap_skippable.xml',
+        adText: params.get('adText') || 'Advertisement',
+    };
+    var vastOptions = { adList: [roll] };
+
+    if (params.get('adTextPosition')) {
+        roll.adTextPosition = params.get('adTextPosition');
+    }
+
+    if (params.get('ctaPosition') === 'none') {
+        vastOptions.adCTAText = false;
+    } else if (params.get('ctaPosition')) {
+        vastOptions.adCTATextPosition = params.get('ctaPosition');
+    }
+
+    var instance = fluidPlayer('fluid-player-e2e-case', { vastOptions: vastOptions });
+</script>
+
+</body>
+</html>

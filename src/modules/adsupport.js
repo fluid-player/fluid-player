@@ -1618,7 +1618,7 @@ export default function (playerInstance, options) {
                 ctaButton.style[positionsCTA[0]] = defaultPositions[positionsCTA[0]][positionsCTA[1]].v + skipButtonHeightWithSpacing + 'px';
             }
 
-            ctaButtonHeightWithSpacing = ctaButton.offsetHeight + pixelSpacing + 'px';
+            ctaButtonHeightWithSpacing = ctaButton.offsetHeight + pixelSpacing;
         }
 
         let adPlayingDivPosition;
@@ -1636,7 +1636,12 @@ export default function (playerInstance, options) {
             positionsAdText = adPlayingDivPosition.split(' ');
             adPlayingDiv.style[positionsAdText[0]] = defaultPositions[positionsAdText[0]][positionsAdText[1]].v + 'px';
             adPlayingDiv.style[positionsAdText[1]] = defaultPositions[positionsAdText[0]][positionsAdText[1]].h + 'px';
-            adPlayingDivHeightWithSpacing = adPlayingDiv.offsetHeight + pixelSpacing + 'px';
+            adPlayingDivHeightWithSpacing = adPlayingDiv.offsetHeight + pixelSpacing;
+
+            // Above the skip button, wherever the CTA is
+            if (adPlayingDivPosition === 'bottom right') {
+                adPlayingDiv.style.bottom = defaultPositions.bottom.right.v + skipButtonHeightWithSpacing + 'px';
+            }
         }
 
         if (ctaButtonHeightWithSpacing > 0 && adPlayingDivHeightWithSpacing > 0 && CTATextPosition === adPlayingDivPosition) {
