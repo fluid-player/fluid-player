@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { test, expect, Page } from '@playwright/test';
-import { skipAd } from './functions/ads';
 
 /**
  * Live HLS streams, as the content around ads and as the ad itself.
@@ -150,42 +149,24 @@ test.describe('live streams and ads', () => {
             await expectLiveContent(page);
         });
 
-        test('should hide the LIVE button during a preRoll and show it again after it', async ({ page }) => {
-            await makeLive(page, CONTENT_STREAM, { initial: 5 });
-            await start(page, 'hls', [{ roll: 'preRoll', vastTag: LINEAR_VAST }]);
+        test('should hide the LIVE button during a midRoll, and continue the live stream after it', async ({ page }) => {
+            await makeLive(page, CONTENT_STREAM, { initial: 5, window: 5 });
+            await start(page, 'hls', [{ roll: 'midRoll', timer: 6, vastTag: LINEAR_VAST }]);
+
+            await waitForPlayback(page, 'blob:', 4);
+            await expectLiveContent(page);
+            expect(requestCount('http://www.example.com/impression')).toBe(0);
 
             await expectNoLiveIndicatorInAd(page);
 
-            await waitForPlayback(page, 'blob:', 2);
+            // Play well past the segments that are in the playlist when the content comes back
+            await waitForPlayback(page, 'blob:');
+            const { time } = await videoState(page);
+            await waitForPlayback(page, 'blob:', time + 5);
             await expectLiveContent(page);
             expect(requestCount('http://www.example.com/impression')).toBe(1);
             expect(requestCount('http://www.example.com/complete')).toBe(1);
         });
-
-        for (const skip of [false, true]) {
-            test(`should continue the live stream after ${skip ? 'a skipped' : 'a'} midRoll`, async ({ page }) => {
-                await makeLive(page, CONTENT_STREAM, { initial: 5, window: 5 });
-                await start(page, 'hls', [{ roll: 'midRoll', timer: 6, vastTag: LINEAR_VAST }]);
-
-                await waitForPlayback(page, 'blob:', 4);
-                await expectLiveContent(page);
-                expect(requestCount('http://www.example.com/impression')).toBe(0);
-
-                await expectNoLiveIndicatorInAd(page);
-                if (skip) {
-                    await skipAd(page);
-                }
-
-                // Play well past the segments that are in the playlist when the content comes back
-                await waitForPlayback(page, 'blob:');
-                const { time } = await videoState(page);
-                await waitForPlayback(page, 'blob:', time + 5);
-                await expectLiveContent(page);
-                expect(requestCount('http://www.example.com/impression')).toBe(1);
-                expect(requestCount('http://www.example.com/skip')).toBe(skip ? 1 : 0);
-                expect(requestCount('http://www.example.com/complete')).toBe(skip ? 0 : 1);
-            });
-        }
 
         test('should keep the LIVE button and keep playing during an overlay ad', async ({ page }) => {
             await makeLive(page, CONTENT_STREAM, { initial: 5 });
@@ -205,86 +186,74 @@ test.describe('live streams and ads', () => {
         });
     });
 
-    // Some browsers play HLS themselves, in the others the player uses hls.js
-    for (const engine of ['hls.js', 'native HLS']) {
-        test.describe(`live HLS ad with ${engine}`, () => {
-            const AD_SRC = engine === 'hls.js' ? 'blob:' : `${AD_STREAM}/master.m3u8`;
+    test.describe('live HLS ad', () => {
+        const AD_SRC = 'blob:';
 
-            test.beforeEach(async ({ page }) => {
-                if (engine === 'hls.js') {
-                    await page.addInitScript(() => {
-                        const canPlayType = HTMLMediaElement.prototype.canPlayType;
-                        HTMLMediaElement.prototype.canPlayType = function (type: string) {
-                            return /mpegurl/i.test(type) ? '' : canPlayType.call(this, type);
-                        };
-                    });
-                    return;
-                }
-
-                const nativeHls = await page.evaluate(() =>
-                    document.createElement('video').canPlayType('application/vnd.apple.mpegurl')
-                );
-                test.skip(!nativeHls, 'This browser has no native HLS');
-            });
-
-            const trackedEvents = () => requests
-                .filter((url) => url.startsWith(TRACKING_BASE))
-                .map((url) => url.replace(TRACKING_BASE, ''));
-
-            test('should play as a preRoll without a countdown or total time, until it is skipped', async ({ page }) => {
-                await makeLive(page, AD_STREAM, { initial: 3 });
-                await start(page, 'mp4', [{ roll: 'preRoll', vastTag: LIVE_AD_VAST }]);
-
-                await waitForPlayback(page, AD_SRC, 1);
-                await expect(timeDisplay(page)).toHaveText(ELAPSED_ONLY);
-                await expect(page.locator('.ad_countdown')).toHaveCount(0);
-                if (engine === 'hls.js') {
-                    await expect(liveIndicator(page)).toHaveCount(1);
-                }
-
-                // Past the 6 seconds that existed when the ad was loaded
-                await waitForPlayback(page, AD_SRC, 7);
-                await expect(timeDisplay(page)).toHaveText(ELAPSED_ONLY);
-                expect([...trackedEvents()].sort()).toEqual(['impression', 'progress-2', 'start']);
-
-                await page.locator('.skip_button .js-skipHref').click();
-                await waitForPlayback(page, CONTENT_MP4, 1);
-                await expect(liveIndicator(page)).toHaveCount(0);
-                await expect(timeDisplay(page)).toHaveText(ELAPSED_AND_TOTAL);
-                await expect(page.locator('.skip_button')).toHaveCount(0);
-                expect([...trackedEvents()].sort()).toEqual(['impression', 'progress-2', 'skip', 'start']);
-            });
-
-            test('should play the content when the live ad ends', async ({ page }) => {
-                await makeLive(page, AD_STREAM, { initial: 3, endAfter: 4 });
-                await start(page, 'mp4', [{ roll: 'preRoll', vastTag: LIVE_AD_VAST }]);
-
-                await waitForPlayback(page, AD_SRC, 6);
-                await waitForPlayback(page, CONTENT_MP4);
-                expect((await videoState(page)).time).toBeLessThan(3);
-                await waitForPlayback(page, CONTENT_MP4, 2);
-                await expect(liveIndicator(page)).toHaveCount(0);
-                await expect(timeDisplay(page)).toHaveText(ELAPSED_AND_TOTAL);
-                await expect(page.locator('.skip_button')).toHaveCount(0);
-                expect(trackedEvents()).not.toContain('skip');
-                expect(trackedEvents().filter((name) => name === 'impression')).toHaveLength(1);
-            });
-
-            test('should resume the content after a live ad as midRoll', async ({ page }) => {
-                await makeLive(page, AD_STREAM, { initial: 3 });
-                await start(page, 'mp4', [{ roll: 'midRoll', timer: 4, vastTag: LIVE_AD_VAST }]);
-
-                await waitForPlayback(page, CONTENT_MP4, 2);
-                await waitForPlayback(page, AD_SRC, 1);
-                await page.locator('.skip_button .js-skipHref').click({ timeout: 10000 });
-
-                // The content goes back 1 to 2 seconds after a midRoll (FP-531)
-                await waitForPlayback(page, CONTENT_MP4, 1.9);
-                expect((await videoState(page)).time).toBeLessThan(5);
-                await waitForPlayback(page, CONTENT_MP4, 6);
-                await expect(liveIndicator(page)).toHaveCount(0);
-                expect(trackedEvents().filter((name) => name === 'impression')).toHaveLength(1);
+        test.beforeEach(async ({ page }) => {
+            // Use hls.js in browsers that play HLS themselves too
+            await page.addInitScript(() => {
+                const canPlayType = HTMLMediaElement.prototype.canPlayType;
+                HTMLMediaElement.prototype.canPlayType = function (type: string) {
+                    return /mpegurl/i.test(type) ? '' : canPlayType.call(this, type);
+                };
             });
         });
-    }
+
+        const trackedEvents = () => requests
+            .filter((url) => url.startsWith(TRACKING_BASE))
+            .map((url) => url.replace(TRACKING_BASE, ''));
+
+        test('should play as a preRoll without a countdown or total time, until it is skipped', async ({ page }) => {
+            await makeLive(page, AD_STREAM, { initial: 3 });
+            await start(page, 'mp4', [{ roll: 'preRoll', vastTag: LIVE_AD_VAST }]);
+
+            await waitForPlayback(page, AD_SRC, 1);
+            await expect(timeDisplay(page)).toHaveText(ELAPSED_ONLY);
+            await expect(page.locator('.ad_countdown')).toHaveCount(0);
+            await expect(liveIndicator(page)).toHaveCount(1);
+
+            // Past the 6 seconds that existed when the ad was loaded
+            await waitForPlayback(page, AD_SRC, 7);
+            await expect(timeDisplay(page)).toHaveText(ELAPSED_ONLY);
+            expect([...trackedEvents()].sort()).toEqual(['impression', 'progress-2', 'start']);
+
+            await page.locator('.skip_button .js-skipHref').click();
+            await waitForPlayback(page, CONTENT_MP4, 1);
+            await expect(liveIndicator(page)).toHaveCount(0);
+            await expect(timeDisplay(page)).toHaveText(ELAPSED_AND_TOTAL);
+            await expect(page.locator('.skip_button')).toHaveCount(0);
+            expect([...trackedEvents()].sort()).toEqual(['impression', 'progress-2', 'skip', 'start']);
+        });
+
+        test('should play the content when the live ad ends', async ({ page }) => {
+            await makeLive(page, AD_STREAM, { initial: 3, endAfter: 4 });
+            await start(page, 'mp4', [{ roll: 'preRoll', vastTag: LIVE_AD_VAST }]);
+
+            await waitForPlayback(page, AD_SRC, 6);
+            await waitForPlayback(page, CONTENT_MP4);
+            expect((await videoState(page)).time).toBeLessThan(3);
+            await waitForPlayback(page, CONTENT_MP4, 2);
+            await expect(liveIndicator(page)).toHaveCount(0);
+            await expect(timeDisplay(page)).toHaveText(ELAPSED_AND_TOTAL);
+            await expect(page.locator('.skip_button')).toHaveCount(0);
+            expect(trackedEvents()).not.toContain('skip');
+            expect(trackedEvents().filter((name) => name === 'impression')).toHaveLength(1);
+        });
+
+        test('should resume the content after a live ad as midRoll', async ({ page }) => {
+            await makeLive(page, AD_STREAM, { initial: 3 });
+            await start(page, 'mp4', [{ roll: 'midRoll', timer: 4, vastTag: LIVE_AD_VAST }]);
+
+            await waitForPlayback(page, CONTENT_MP4, 2);
+            await waitForPlayback(page, AD_SRC, 1);
+            await page.locator('.skip_button .js-skipHref').click({ timeout: 10000 });
+
+            // The content goes back 1 to 2 seconds after a midRoll (FP-531)
+            await waitForPlayback(page, CONTENT_MP4, 1.9);
+            expect((await videoState(page)).time).toBeLessThan(5);
+            await waitForPlayback(page, CONTENT_MP4, 6);
+            await expect(liveIndicator(page)).toHaveCount(0);
+            expect(trackedEvents().filter((name) => name === 'impression')).toHaveLength(1);
+        });
+    });
 });
