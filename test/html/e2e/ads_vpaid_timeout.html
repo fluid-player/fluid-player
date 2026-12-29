@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E with VPAID timeouts</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 800px;
+            height: 450px;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" title="content" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // ?ads=[{"roll":"preRoll"}] sets the ads (JSON), ?vpaidTimeout=1500 sets the timeout. Without it, the default is used.
+    // The creative reads ?ignore and ?startDelay from the URL, see vpaid_unresponsive_ad.js
+    var params = new URLSearchParams(window.location.search);
+
+    var vastOptions = {
+        allowVPAID: true,
+        adList: JSON.parse(params.get('ads') || '[{"roll":"preRoll"}]').map(function (ad) {
+            return Object.assign({ vastTag: '/static/e2e/vpaid_unresponsive.xml' }, ad);
+        })
+    };
+
+    if (params.has('vpaidTimeout')) {
+        vastOptions.vpaidTimeout = Number(params.get('vpaidTimeout'));
+    }
+
+    var instance = fluidPlayer('fluid-player-e2e-case', { vastOptions: vastOptions });
+</script>
+
+</body>
+</html>
