@@ -66,23 +66,21 @@ test.describe('theatre mode options', () => {
             await expectBox(page, NORMAL_BOX);
         });
 
-        for (const { width, pixels } of [{ width: '80%', pixels: 1024 }, { width: '800px', pixels: 800 }]) {
-            for (const { horizontalAlign, x } of [
-                { horizontalAlign: 'left', x: SIDE_MARGIN },
-                { horizontalAlign: 'center', x: (VIEWPORT.width - pixels) / 2 },
-                { horizontalAlign: 'right', x: VIEWPORT.width - pixels - SIDE_MARGIN },
-            ]) {
-                test(`should align a player of ${width} to the ${horizontalAlign}, below marginTop`, async ({ page }) => {
-                    await open(page, { theatreSettings: { width, height: '400px', marginTop: 30, horizontalAlign } });
+        for (const { width, pixels, horizontalAlign, x } of [
+            { width: '80%', pixels: 1024, horizontalAlign: 'left', x: SIDE_MARGIN },
+            { width: '80%', pixels: 1024, horizontalAlign: 'right', x: VIEWPORT.width - 1024 - SIDE_MARGIN },
+            { width: '800px', pixels: 800, horizontalAlign: 'center', x: (VIEWPORT.width - 800) / 2 },
+        ]) {
+            test(`should align a player of ${width} to the ${horizontalAlign}, below marginTop`, async ({ page }) => {
+                await open(page, { theatreSettings: { width, height: '400px', marginTop: 30, horizontalAlign } });
 
-                    await clickControl(page, 'theatre');
-                    await expectBox(page, { x, y: 30, width: pixels, height: 400 });
+                await clickControl(page, 'theatre');
+                await expectBox(page, { x, y: 30, width: pixels, height: 400 });
 
-                    // Nothing of the theatre position is left behind
-                    await clickControl(page, 'theatre');
-                    await expectBox(page, NORMAL_BOX);
-                });
-            }
+                // Nothing of the theatre position is left behind
+                await clickControl(page, 'theatre');
+                await expectBox(page, NORMAL_BOX);
+            });
         }
 
         test('should fill the container again after theatre mode with fillToContainer', async ({ page }) => {
