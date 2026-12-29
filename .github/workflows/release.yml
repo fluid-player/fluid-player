@@ -1,0 +1,195 @@
+# Releases Fluid Player: bumps the version, updates the changelog, builds the CDN bundles,
+# tags the release, deploys it to cdn.fluidplayer.com, publishes it to npm and creates the GitHub release.
+#
+# Run it from the Actions tab (or `gh workflow run release.yml -f bump=minor`) once every PR
+# for the release is merged to master. Use "dry_run" to preview the changelog and build first.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options: [minor, patch, major]
+        default: minor
+      dry_run:
+        description: Dry run (build and preview the changelog without pushing, deploying or publishing)
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Version, build and tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check branch
+        if: ${{ github.ref != 'refs/heads/master' && !inputs.dry_run }}
+        run: |
+          echo "::error::Releases can only be made from master (got $GITHUB_REF). Use a dry run to test other branches."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          # Full history and tags, the changelog lists the PRs merged since the previous tag
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: yarn install --frozen-lockfile
+
+      - name: Bump version
+        id: version
+        run: |
+          version=$(npm version "$BUMP" --no-git-tag-version)
+          version=${version#v}
+
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::Tag v$version already exists"
+            exit 1
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          BUMP: ${{ inputs.bump }}
+
+      - name: Update changelog
+        run: node .github/scripts/changelog.js "$VERSION" release-notes.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+
+      - run: yarn run build-cdn
+
+      - name: Summary
+        run: |
+          {
+            echo "## v$VERSION"
+            cat release-notes.md
+            echo
+            echo '```diff'
+            git diff
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist-cdn/
+            release-notes.md
+          if-no-files-found: error
+
+      - name: Commit, tag and push
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md package.json
+          git commit -m "Release v$VERSION"
+          git tag -a "v$VERSION" -m "Release v$VERSION"
+          # Atomic, so the tag is never pushed without its commit (e.g. if master moved during the run)
+          git push --atomic origin HEAD:master "v$VERSION"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+  deploy-cdn:
+    name: Deploy to CDN
+    needs: prepare
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      CDN_ROOT: /var/www/cdn.fluidplayer.com/current/web
+      CDN_SSH_HOST: ${{ secrets.CDN_SSH_HOST }}
+      CDN_SSH_USER: ${{ secrets.CDN_SSH_USER }}
+      CDN_MIRROR_HOST: ${{ secrets.CDN_MIRROR_HOST }}
+      SSH_AUTH_SOCK: /tmp/ssh-agent.sock
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      - name: Configure SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CDN_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh-agent -a "$SSH_AUTH_SOCK" > /dev/null
+          printf '%s\n' "$CDN_SSH_PRIVATE_KEY" | ssh-add -
+        env:
+          CDN_SSH_KNOWN_HOSTS: ${{ secrets.CDN_SSH_KNOWN_HOSTS }}
+          CDN_SSH_PRIVATE_KEY: ${{ secrets.CDN_SSH_PRIVATE_KEY }}
+
+      - name: Upload builds
+        run: |
+          current="v${VERSION%%.*}/current"
+          test -f "dist-cdn/$VERSION/fluidplayer.min.js"
+          test -f "dist-cdn/$current/fluidplayer.min.js"
+
+          remote="$CDN_SSH_USER@$CDN_SSH_HOST"
+          rsync -rtv "dist-cdn/$VERSION/" "$remote:$CDN_ROOT/$VERSION/"
+          # --delete drops the previous release's chunks, replacing files in place so the folder is never empty
+          rsync -rtv --delete "dist-cdn/$current/" "$remote:$CDN_ROOT/$current/"
+
+      - name: Sync to mirror
+        # Agent forwarding lets the CDN host authenticate to the mirror with the same deploy key
+        run: ssh -A "$CDN_SSH_USER@$CDN_SSH_HOST" "rsync -avH --delete $CDN_ROOT/ $CDN_MIRROR_HOST:$CDN_ROOT"
+
+  npm-publish:
+    name: Publish to npm
+    needs: prepare
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      # npm trusted publishing (OIDC), no token or OTP needed
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.prepare.outputs.version }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or later
+      - run: npm install -g npm@11
+
+      - run: npm publish
+
+  github-release:
+    name: Create GitHub release
+    needs: [prepare, deploy-cdn, npm-publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      - run: gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --title "v$VERSION" --notes-file release-notes.md --verify-tag --latest
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
