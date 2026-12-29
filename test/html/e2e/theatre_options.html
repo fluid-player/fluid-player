@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E theatre mode options</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        body {
+            margin: 0;
+        }
+
+        #page-container {
+            width: 640px;
+            height: 360px;
+        }
+
+        #fluid-player-e2e-case {
+            width: 640px;
+            height: 360px;
+        }
+
+        .custom-theatre {
+            outline: 5px solid rgb(255, 0, 0);
+        }
+    </style>
+</head>
+<body>
+
+<div id="page-container">
+    <video id="fluid-player-e2e-case">
+        <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+    </video>
+</div>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?layout={"theatreSettings":{"width":"80%"}}&vastTag=<path>
+    var params = new URLSearchParams(location.search);
+    var theatreEvents = [];
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: JSON.parse(params.get('layout') || '{}'),
+        vastOptions: {
+            adList: params.get('vastTag') ? [{ roll: 'preRoll', vastTag: params.get('vastTag') }] : [],
+        },
+    });
+    instance.on('theatreModeOn', function () { theatreEvents.push('theatreModeOn'); });
+    instance.on('theatreModeOff', function () { theatreEvents.push('theatreModeOff'); });
+</script>
+
+</body>
+</html>
