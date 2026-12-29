@@ -1,0 +1,46 @@
+<VAST version="4.0">
+    <Ad id="first">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>first</AdTitle>
+            <Impression><![CDATA[ /e2e-track/first/impression ]]></Impression>
+            <Creatives>
+                <Creative id="first">
+                    <Linear>
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="complete"><![CDATA[ /e2e-track/first/complete ]]></Tracking>
+                        </TrackingEvents>
+                        <MediaFiles>
+                            <MediaFile delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_pod_1of3.mp4 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+    <Ad id="second">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>second</AdTitle>
+            <Impression><![CDATA[ /e2e-track/second/impression ]]></Impression>
+            <Creatives>
+                <Creative id="second">
+                    <Linear>
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="complete"><![CDATA[ /e2e-track/second/complete ]]></Tracking>
+                        </TrackingEvents>
+                        <MediaFiles>
+                            <MediaFile delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_pod_2of3.mp4 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+</VAST>
