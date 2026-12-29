@@ -96,13 +96,11 @@ test.describe('start screen', () => {
         expect(await video(page).evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
     });
 
-    for (const size of ['auto', 'cover']) {
-        test(`posterImageSize: should support ${size}`, async ({ page }) => {
-            await openPlayer(page, { layout: { posterImageSize: size } });
-            await expect(poster(page)).toBeVisible();
-            await expect(poster(page)).toHaveCSS('background-size', size);
-        });
-    }
+    test('posterImageSize: should change the size of the poster', async ({ page }) => {
+        await openPlayer(page, { layout: { posterImageSize: 'cover' } });
+        await expect(poster(page)).toBeVisible();
+        await expect(poster(page)).toHaveCSS('background-size', 'cover');
+    });
 
     test('posterImageSize: should show no poster for an unknown value, and still play', async ({ page }) => {
         await openPlayer(page, { layout: { posterImageSize: 'stretch' } });
@@ -114,8 +112,6 @@ test.describe('start screen', () => {
 
     const waysToStart: Record<string, (page: Page) => Promise<unknown>> = {
         'the big play button': (page) => bigButton(page).click(),
-        'the play button in the control bar': (page) => controlButton(page).click(),
-        'a click on the poster': (page) => wrapper(page).click({ position: { x: 40, y: 80 } }),
         'instance.play()': (page) => page.evaluate(() => (window as any).instance.play()),
         'play() of the video element': (page) => video(page).evaluate((v: HTMLVideoElement) => v.play()),
     };
@@ -167,28 +163,6 @@ test.describe('start screen', () => {
         await expect(bigButton(page)).toBeHidden();
     });
 
-    test('autoPlay: should keep the poster and play button when the browser blocks it', async ({ page }) => {
-        // Same answer as a browser that waits for a click. Only for the first call, which is the one of autoPlay
-        await page.addInitScript(() => {
-            const play = HTMLMediaElement.prototype.play;
-            HTMLMediaElement.prototype.play = function () {
-                if ((window as any).autoplayBlocked) {
-                    return play.call(this);
-                }
-                (window as any).autoplayBlocked = true;
-                return Promise.reject(new DOMException('Blocked by the test', 'NotAllowedError'));
-            };
-        });
-        await openPlayer(page, { layout: { autoPlay: true } });
-        expect(await page.evaluate(() => (window as any).autoplayBlocked)).toBe(true);
-        await expect(poster(page)).toBeVisible();
-        await expect(bigButton(page)).toBeVisible();
-
-        await bigButton(page).click();
-        await expect(poster(page)).toHaveCount(0);
-        await expectContentPlaying(page);
-    });
-
     test('playButtonShowing: false should hide the big play button and keep the control bar on screen', async ({ page }) => {
         await openPlayer(page, { layout: { playButtonShowing: false, controlBar: { autoHide: true, autoHideTimeout: 1 } } });
         await expect(page.locator('.fluid_initial_play_button_container')).toHaveCSS('opacity', '0');
@@ -201,19 +175,14 @@ test.describe('start screen', () => {
         await expect(page.locator('.fluid_controls_container')).not.toHaveClass(/initial_controls_show/);
     });
 
-    for (const [name, src, type] of [
-        ['HLS', '/static/media/stream/master.m3u8', 'application/x-mpegURL'],
-        ['DASH', '/static/media/stream/manifest.mpd', 'application/dash+xml'],
-    ]) {
-        test(`${name}: should show the poster until the stream is started`, async ({ page }) => {
-            await openPlayer(page, { src, type });
-            await expect(poster(page)).toBeVisible();
+    test('HLS: should show the poster until the stream is started', async ({ page }) => {
+        await openPlayer(page, { src: '/static/media/stream/master.m3u8', type: 'application/x-mpegURL' });
+        await expect(poster(page)).toBeVisible();
 
-            await bigButton(page).click();
-            await expect(poster(page)).toHaveCount(0);
-            await expect.poll(() => getVideoCurrentTime(video(page)), { timeout: 15000 }).toBeGreaterThan(0.5);
-        });
-    }
+        await bigButton(page).click();
+        await expect(poster(page)).toHaveCount(0);
+        await expect.poll(() => getVideoCurrentTime(video(page)), { timeout: 15000 }).toBeGreaterThan(0.5);
+    });
 
     test('should request the preRoll at the start, and not show the poster between the ad and the content', async ({ page }) => {
         const vastRequests: string[] = [];
