@@ -828,4 +828,22 @@ test.describe('autoplay next video (FP-323)', () => {
         await expect(grid(page)).toBeVisible({ timeout: 10000 });
         expect(await currentSrc(page)).toContain(MAIN_CLIP);
     });
+
+    test('T41 focus stays in a page field the viewer is typing in when the countdown opens (AC 9)', async ({ page }) => {
+        await open(page, { layoutControls: { autoPlayNextVideo: { countdown: 10 } } });
+        await page.evaluate(() => {
+            const field = document.createElement('textarea');
+            field.id = 'comment';
+            document.body.appendChild(field);
+        });
+        await play(page);
+        await page.locator('#comment').click();
+        await setVideoCurrentTime(video(page), (await getVideoDuration(video(page))) - 0.3);
+        await expectOverlayOpen(page);
+        await page.keyboard.type('still typing here');
+        expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe('comment');
+        expect(await page.locator('#comment').inputValue()).toBe('still typing here');
+        await expect(overlay(page)).toHaveClass(/fluid_autoplay_overlay_open/);
+        expect(await eventNames(page)).not.toContain('autoPlayCancelled');
+    });
 });

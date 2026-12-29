@@ -430,7 +430,12 @@ export default function (playerInstance) {
         // Allow the open transition to run (respecting prefers-reduced-motion via CSS).
         requestAnimationFrame(() => overlay && overlay.classList.add(OPEN_CLASS));
 
-        cancelButton.focus({ preventScroll: true });
+        // Focus moves to Cancel only when it isn't somewhere else on the page (Scenario 9): a viewer typing in a
+        // field outside the player keeps their focus, so their next space doesn't press Cancel.
+        const active = document.activeElement;
+        if (!active || active === document.body || active === document.documentElement || playerInstance.domRef.wrapper.contains(active)) {
+            cancelButton.focus({ preventScroll: true });
+        }
     }
 
     // Escape acts as Cancel; Tab is trapped between Cancel and Play now, and brings focus back into the overlay if it
