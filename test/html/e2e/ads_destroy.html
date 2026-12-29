@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E destroying and re-creating a player with ads</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 640px;
+            height: 360px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="target"></div>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?ad={"roll":"midRoll","timer":3,"vastTag":"<path>"}
+    var ad = JSON.parse(new URLSearchParams(location.search).get('ad') || '{}');
+    var instance;
+    var video;
+
+    // What a page with its own navigation does: a new <video> and a new player, without reloading the page
+    function createPlayer() {
+        document.getElementById('target').innerHTML =
+            '<video id="fluid-player-e2e-case">' +
+            '<source src="/static/media/content_60s.mp4" title="content" type="video/mp4"/>' +
+            '</video>';
+        video = document.getElementById('fluid-player-e2e-case');
+        instance = fluidPlayer('fluid-player-e2e-case', {
+            vastOptions: {
+                allowVPAID: true,
+                adList: [Object.assign({ roll: 'preRoll', vastTag: '/static/vast_linear_e2e.xml' }, ad)],
+            },
+        });
+    }
+
+    createPlayer();
+</script>
+
+</body>
+</html>
