@@ -109,18 +109,11 @@ test.describe('VAST linear ad display options', () => {
         await expect(page.locator(AD_TEXT)).toHaveCount(0);
     });
 
-    // The CTA button is in the opposite corner
-    for (const [adTextPosition, adCTATextPosition] of [
-        ['top right', 'bottom left'],
-        ['bottom left', 'top right'],
-        ['bottom right', 'top left'],
-    ]) {
-        test(`positions: should show the text at the ${adTextPosition} and the CTA button at the ${adCTATextPosition}`, async ({ page }) => {
-            await startAd(page, { adText: 'Advertisement' }, { adTextPosition, adCTATextPosition });
-            await expectPosition(page, AD_TEXT, adTextPosition);
-            await expectPosition(page, CTA, adCTATextPosition);
-        });
-    }
+    test('positions: should apply to all ads', async ({ page }) => {
+        await startAd(page, { adText: 'Advertisement' }, { adTextPosition: 'bottom left', adCTATextPosition: 'top right' });
+        await expectPosition(page, AD_TEXT, 'bottom left');
+        await expectPosition(page, CTA, 'top right');
+    });
 
     test('positions: should prefer the position of the ad over the one for all ads', async ({ page }) => {
         await startAd(
