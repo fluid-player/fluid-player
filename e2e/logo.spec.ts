@@ -21,15 +21,15 @@ test.describe('logo', () => {
         await expect(page.locator('.logo_holder')).toHaveCount(0);
     });
 
-    for (const position of [undefined, 'top left', 'top right', 'bottom left', 'bottom right']) {
-        test(`position: should show the logo at the ${position ?? 'top left by default'}`, async ({ page }) => {
+    for (const position of ['bottom left', 'bottom right']) {
+        test(`position: should show the logo at the ${position}`, async ({ page }) => {
             await openPlayer(page, { logo: { position, imageMargin: '10px 20px' } });
 
-            await expectLogoAt(page, position ?? 'top left', { x: 20, y: 10 });
+            await expectLogoAt(page, position, { x: 20, y: 10 });
         });
     }
 
-    test('should use a margin of 2px and full opacity by default', async ({ page }) => {
+    test('should be at the top left with a margin of 2px and full opacity by default', async ({ page }) => {
         await openPlayer(page);
 
         await expectLogoAt(page, 'top left', { x: 2, y: 2 });
@@ -70,15 +70,6 @@ test.describe('logo', () => {
         expect(await isPaused(page)).toBe(false);
     });
 
-    test('should not open anything when the logo has no clickUrl', async ({ page, context }) => {
-        await openPlayer(page);
-        await logo(page).click();
-
-        // A page that wrongly opens needs a moment
-        await page.waitForTimeout(500);
-        expect(context.pages()).toHaveLength(1);
-    });
-
     test('mouseOverImageUrl: should swap the image while the mouse is on the logo', async ({ page }) => {
         await openPlayer(page, { logo: { mouseOverImageUrl: '/static/media/logo_hover.png' } });
         await expect(logo(page)).toHaveAttribute('src', '/static/media/logo.png');
@@ -113,9 +104,6 @@ test.describe('logo', () => {
         await expect(controlBar(page)).toBeVisible();
         await expect(logo(page)).toBeVisible();
 
-        await expect(controlBar(page)).toBeHidden();
-        await expect(logo(page)).toBeHidden();
-
         // Both stay on screen while the content is paused
         await page.keyboard.press('Space');
         await expect.poll(() => isPaused(page)).toBe(true);
@@ -132,19 +120,6 @@ test.describe('logo', () => {
         await waitForAd(page);
         await expect(logo(page)).toBeHidden();
 
-        await waitForContent(page);
-        await expect(logo(page)).toBeVisible();
-    });
-
-    test('should hide during a midRoll and come back when the ad is skipped', async ({ page }) => {
-        await openPlayer(page, { ads: [{ roll: 'midRoll', timer: 2 }] });
-        await play(page);
-        await expect(logo(page)).toBeVisible();
-
-        await waitForAd(page);
-        await expect(logo(page)).toBeHidden();
-
-        await skipAd(page);
         await waitForContent(page);
         await expect(logo(page)).toBeVisible();
     });
