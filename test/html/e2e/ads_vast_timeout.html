@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E with VAST timeouts</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 800px;
+            height: 450px;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" title="content" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // ?ads=[{"roll":"preRoll"}] sets the ads (JSON), ?vastTimeout=1500 sets the timeout. Without it, the default is used
+    var params = new URLSearchParams(window.location.search);
+    var vastCallbacks = [];
+
+    var vastOptions = {
+        adList: JSON.parse(params.get('ads') || '[{"roll":"preRoll"}]').map(function (ad) {
+            return Object.assign({ vastTag: '/static/e2e/vast_wrapper_chain_inline.xml' }, ad);
+        }),
+        vastAdvanced: {
+            vastLoadedCallback: function () { vastCallbacks.push('loaded'); },
+            noVastVideoCallback: function () { vastCallbacks.push('noVast'); }
+        }
+    };
+
+    if (params.has('vastTimeout')) {
+        vastOptions.vastTimeout = Number(params.get('vastTimeout'));
+    }
+
+    var instance = fluidPlayer('fluid-player-e2e-case', { vastOptions: vastOptions });
+</script>
+
+</body>
+</html>
