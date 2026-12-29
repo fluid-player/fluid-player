@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E with ads in the miniplayer</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 800px;
+            height: 450px;
+        }
+
+        body {
+            height: 300vh;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" title="content" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // ?ads=<JSON adList>. By default a single linear preRoll
+    // ?autoToggle turns the miniplayer on when the player is scrolled out of view
+    var params = new URLSearchParams(window.location.search);
+    var ads = params.get('ads');
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: {
+            miniPlayer: { enabled: true, width: 400, height: 225, autoToggle: params.has('autoToggle') }
+        },
+        vastOptions: {
+            allowVPAID: true,
+            adList: ads ? JSON.parse(ads) : [{ roll: 'preRoll', vastTag: '/static/e2e/vast_linear_miniplayer.xml' }]
+        }
+    });
+</script>
+
+</body>
+</html>
