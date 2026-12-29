@@ -1,0 +1,14 @@
+[
+    {"id":1,"title":"20 seconds 1","thumbnailUrl":"/static/media/thumbnails/suggested_01.jpg","sources":[{"url":"/static/media/content_vertical_20s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":2,"title":"30 seconds 2","thumbnailUrl":"/static/media/thumbnails/suggested_02.jpg","sources":[{"url":"/static/media/content_360_30s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":3,"title":"20 seconds 3","thumbnailUrl":"/static/media/thumbnails/suggested_03.jpg","sources":[{"url":"/static/media/content_vertical_20s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":4,"title":"30 seconds 4","thumbnailUrl":"/static/media/thumbnails/suggested_04.jpg","sources":[{"url":"/static/media/content_360_30s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":5,"title":"20 seconds 5","thumbnailUrl":"/static/media/thumbnails/suggested_05.jpg","sources":[{"url":"/static/media/content_vertical_20s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":6,"title":"30 seconds 6","thumbnailUrl":"/static/media/thumbnails/suggested_06.jpg","sources":[{"url":"/static/media/content_360_30s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":7,"title":"20 seconds 7","thumbnailUrl":"/static/media/thumbnails/suggested_07.jpg","sources":[{"url":"/static/media/content_vertical_20s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":8,"title":"30 seconds 8","thumbnailUrl":"/static/media/thumbnails/suggested_08.jpg","sources":[{"url":"/static/media/content_360_30s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":9,"title":"20 seconds 9","thumbnailUrl":"/static/media/thumbnails/suggested_09.jpg","sources":[{"url":"/static/media/content_vertical_20s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":10,"title":"30 seconds 10","thumbnailUrl":"/static/media/thumbnails/suggested_10.jpg","sources":[{"url":"/static/media/content_360_30s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":11,"title":"20 seconds 11","thumbnailUrl":"/static/media/thumbnails/suggested_11.jpg","sources":[{"url":"/static/media/content_vertical_20s.mp4","mimeType":"video/mp4","resolution":"360p"}]},
+    {"id":12,"title":"30 seconds 12","thumbnailUrl":"/static/media/thumbnails/suggested_12.jpg","sources":[{"url":"/static/media/content_360_30s.mp4","mimeType":"video/mp4","resolution":"360p"}]}
+]
