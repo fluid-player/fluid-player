@@ -35,7 +35,13 @@ test.describe('VAST postRoll', () => {
                 log.push({ type, file: file ?? video.currentSrc.split('/').pop() as string, time: video.currentTime });
             };
             document.addEventListener('play', () => add('play'), true);
-            document.addEventListener('ended', () => add('ended'), true);
+            document.addEventListener('ended', (event) => {
+                // Firefox sends another `ended` when the player goes back to the end of the content after the ad
+                const last = log.filter(({ type }) => type !== 'vast').pop();
+                if (last?.type === 'play' && (event.target as HTMLVideoElement).currentSrc.endsWith(last.file)) {
+                    add('ended');
+                }
+            }, true);
 
             const open = XMLHttpRequest.prototype.open;
             XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: any[]) {
