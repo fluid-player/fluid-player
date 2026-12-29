@@ -294,7 +294,7 @@
     white-space: nowrap;
     text-align: start;
     line-height: 18px;
-    z-index: 10;
+    z-index: 9;
     padding: 13px 21px 13px 21px;
 }
 
@@ -307,7 +307,7 @@
     font-weight: normal;
     text-align: right;
     cursor: pointer;
-    z-index: 10;
+    z-index: 9;
     padding: 13px 21px 13px 13px;
     max-width: 50%;
 }
