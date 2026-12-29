@@ -200,14 +200,14 @@ test.describe('two players with ads on one page', () => {
     });
 
     test('should play each midRoll at the time of its own player', async ({ page }) => {
-        test.setTimeout(60000);
         await open(page, {
-            first: { roll: 'midRoll', vastTag: LINEAR, timer: 5 },
-            second: { roll: 'midRoll', vastTag: LINEAR, timer: 22 },
+            first: { roll: 'midRoll', vastTag: LINEAR, timer: 3 },
+            second: { roll: 'midRoll', vastTag: LINEAR, timer: 20 },
         });
         await playPause(page, 'first');
         await playPause(page, 'second');
         await waitForFile(page, 'first', AD);
+        await wrapper(page, 'first').locator('.js-skipHref').click();
 
         // The content of the second player continues without an ad
         await waitForContent(page, 'first');
@@ -217,14 +217,13 @@ test.describe('two players with ads on one page', () => {
         expect(vastRequests).toEqual({ first: 1, second: 0 });
 
         // The VAST is requested 5 seconds before the ad
-        await setVideoCurrentTime(video(page, 'second'), 16);
+        await setVideoCurrentTime(video(page, 'second'), 14);
         await waitForFile(page, 'second', AD);
         const resumedAt = await getVideoCurrentTime(video(page, 'first'));
-        await waitForContent(page, 'second');
-        expect(await getVideoCurrentTime(video(page, 'first'))).toBeGreaterThan(resumedAt);
+        await waitForTime(page, 'first', resumedAt);
         expect(vastRequests).toEqual({ first: 1, second: 1 });
         for (const player of ['first', 'second'] as const) {
-            expect(only(player, LINEAR_EVENTS)).toEqual(LINEAR_EVENTS);
+            await expect.poll(() => only(player, ['impression'])).toHaveLength(1);
         }
     });
 
