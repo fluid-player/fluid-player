@@ -21,6 +21,7 @@ node test/media/generate.js ad_5s logos  # only some jobs (names in generate.js)
 |---|---|---|
 | **Content** | | |
 | `content_60s.mp4` / `.webm` | 640×360, 60 s; H.264/AAC and VP9/Opus | 664 / 516 KB |
+| `content_3s.webm` | 640×360, 3 s; VP9/Opus, for tests that need the video to end quickly (autoplay) | 25 KB |
 | `content_vertical_20s.mp4` | 360×640, 20 s | 180 KB |
 | `content_360_30s.mp4` | 1280×640 equirectangular, 30 s; front (0°) at the centre | 768 KB |
 | `quality_1080p.mkv`, `_720p`, `_480p` | 20 s at real resolutions, MP4 inside (the `.mkv` names are on purpose) | 892 / 512 / 304 KB |

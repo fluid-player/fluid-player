@@ -9,8 +9,8 @@
                     <Linear>
                         <Duration>00:00:03</Duration>
                         <MediaFiles>
-                            <MediaFile id="1" delivery="progressive" type="video/webm" width="640" height="360">
-                                <![CDATA[ /static/e2e/video_3s.webm ]]>
+                            <MediaFile id="1" delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_pod_1of3.mp4 ]]>
                             </MediaFile>
                         </MediaFiles>
                     </Linear>

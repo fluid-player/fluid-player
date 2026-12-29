@@ -125,6 +125,11 @@ const JOBS = {
         size: [640, 360], seconds: 60, query: { title: 'Sample video', subtitle: 'Content · 60 s' },
         outputs: [[...H264, out('content_60s.mp4')], [...VP9, out('content_60s.webm')]],
     }),
+    // Short clip for the autoplay e2e tests, which need the video to end within seconds
+    content_3s: () => renderClip({
+        size: [640, 360], seconds: 3, query: { title: 'Sample video', subtitle: 'Content · 3 s' },
+        outputs: [[...VP9, out('content_3s.webm')]],
+    }),
     content_vertical_20s: () => renderClip({
         css: [720, 1280], size: [360, 640], seconds: 20, query: { title: 'Vertical video', subtitle: 'Content · 9:16 · 20 s' },
         outputs: [[...H264, out('content_vertical_20s.mp4')]],

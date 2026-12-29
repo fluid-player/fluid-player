@@ -13,8 +13,8 @@ import { setVideoCurrentTime, getVideoDuration } from './functions/video';
  */
 
 const FEED_A = '/static/e2e/autoplay_feed_a.json';
-const MAIN_CLIP = 'video_3s.webm';
-const NEXT_CLIP = 'content_20s.webm';
+const MAIN_CLIP = 'content_3s.webm';
+const NEXT_CLIP = 'content_60s.webm';
 
 type Event = { name: string; detail: Record<string, unknown> };
 
@@ -180,7 +180,7 @@ test.describe('autoplay next video (FP-323)', () => {
         await expectOverlayOpen(page);
 
         await expect(page.locator('.fluid_autoplay_uptitle')).toHaveText('Up next');
-        await expect(page.locator('.fluid_autoplay_thumb img')).toHaveAttribute('src', '/static/video-thumbnail.jpg');
+        await expect(page.locator('.fluid_autoplay_thumb img')).toHaveAttribute('src', '/static/media/thumbnails/suggested_01.jpg');
         await expect(page.locator('.fluid_autoplay_title')).toHaveText('Feed A video 1');
         await expect(seconds(page)).toHaveText(/^[1-3]$/);
         await expect(page.locator('.fluid_autoplay_cancel')).toBeVisible();
@@ -713,7 +713,7 @@ test.describe('autoplay next video (FP-323)', () => {
             (window as any).firstPlayingAfterSwitch = null;
             v.addEventListener('playing', () => {
                 const w = window as any;
-                if (!w.firstPlayingAfterSwitch && /content_20s/.test(v.currentSrc)) { w.firstPlayingAfterSwitch = performance.now(); }
+                if (!w.firstPlayingAfterSwitch && /content_60s/.test(v.currentSrc)) { w.firstPlayingAfterSwitch = performance.now(); }
             });
         });
         await playToEnd(page);
