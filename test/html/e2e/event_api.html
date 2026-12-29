@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E event API</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" title="360p" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?roll=preRoll&roll=postRoll&vastTag=<path>. Without roll there are no ads
+    var params = new URLSearchParams(location.search);
+    var eventLog = [];
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: {
+            allowTheatre: true,
+        },
+        vastOptions: {
+            allowVPAID: true,
+            adList: params.getAll('roll').map(function (roll) {
+                return {
+                    roll: roll,
+                    timer: 3, // Only used by midRoll
+                    vastTag: params.get('vastTag') || '/static/vast_linear_e2e.xml',
+                };
+            }),
+        },
+    });
+
+    // Log which file is really in the video element next to what the player reports
+    ['play', 'playing', 'pause', 'seeked', 'ended', 'waiting', 'timeupdate', 'theatreModeOn', 'theatreModeOff', 'miniPlayerToggle'].forEach(function (name) {
+        instance.on(name, function (event, info) {
+            var video = document.getElementById('fluid-player-e2e-case');
+            eventLog.push({
+                name: name,
+                eventType: event && event.type,
+                source: info && info.mediaSourceType,
+                currentTime: info && info.currentTime,
+                file: video.currentSrc.split('/').pop(),
+            });
+        });
+    });
+</script>
+
+</body>
+</html>
