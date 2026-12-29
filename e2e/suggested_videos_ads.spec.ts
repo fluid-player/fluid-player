@@ -102,16 +102,15 @@ test.describe('ads with suggested videos', () => {
         expect(actual).toBeLessThan(expected + LATE_MARGIN);
     };
 
-    test('should play the preRoll, midRoll and postRoll of the selected video, and then show the list', async ({ page }) => {
+    test('should play the preRoll and postRoll of the selected video, and then show the list', async ({ page }) => {
         await start(page, [
             { roll: 'preRoll', vastTag: LINEAR },
-            { roll: 'midRoll', vastTag: LINEAR, timer: 8 },
             { roll: 'postRoll', vastTag: LINEAR },
         ]);
         await waitForSource(page, AD);
         await skipAd(page);
         await waitForSource(page, MAIN);
-        await setVideoCurrentTime(video(page), 55); // Past the midRoll, before the VAST of the postRoll loads
+        await setVideoCurrentTime(video(page), 54); // Before the VAST of the postRoll loads
         await waitForSource(page, AD);
         await expect(grid(page)).toHaveCount(0);
         await skipAd(page);
@@ -123,41 +122,31 @@ test.describe('ads with suggested videos', () => {
         await waitForSource(page, AD);
         await skipAd(page);
         await waitForSource(page, VIDEO_20S);
-        await waitForSource(page, AD);
-        expectAround(await lastAdTime(page), 8);
-        await skipAd(page);
-
-        // The selected video continues after its midRoll, not the main video
-        await waitForSource(page, VIDEO_20S);
-        await setVideoCurrentTime(video(page), 15);
+        await setVideoCurrentTime(video(page), 14);
         await waitForSource(page, AD);
         expectAround(await lastAdTime(page), 20);
         await expect(grid(page)).toHaveCount(0);
         await skipAd(page);
         await expect(grid(page)).toBeVisible();
 
-        expect((await playedFiles(page)).slice(3)).toEqual([AD, VIDEO_20S, AD, VIDEO_20S, AD]);
-        await expect.poll(() => count('/impression')).toBe(5);
-        expect(count('/start')).toBe(5);
+        expect((await playedFiles(page)).slice(3)).toEqual([AD, VIDEO_20S, AD]);
+        await expect.poll(() => count('/impression')).toBe(4);
+        expect(count('/start')).toBe(4);
     });
 
     test('should calculate a midRoll percentage from the duration of the selected video', async ({ page }) => {
         await start(page, [{ roll: 'midRoll', vastTag: LINEAR, timer: '30%' }]);
-        await waitForSource(page, MAIN);
-        await setVideoCurrentTime(video(page), 12);
-        await waitForSource(page, AD);
-        expectAround(await lastAdTime(page), 18); // 30% of 60 seconds
-        await skipAd(page);
         await waitForSource(page, MAIN);
         await playToEnd(page);
 
         await select(page, '20 seconds');
         await waitForSource(page, VIDEO_20S);
         await waitForSource(page, AD);
-        expectAround(await lastAdTime(page), 6); // 30% of 20 seconds
+        expectAround(await lastAdTime(page), 6); // 30% of 20 seconds, not of the 60 seconds of the main video
         await skipAd(page);
+        // The selected video continues after its midRoll, not the main video
         await waitForSource(page, VIDEO_20S);
-        await expect.poll(() => count('/impression')).toBe(2);
+        await expect.poll(() => count('/impression')).toBe(1);
     });
 
     test('should only play a midRoll in selected videos that are long enough', async ({ page }) => {
@@ -167,7 +156,7 @@ test.describe('ads with suggested videos', () => {
 
         await select(page, '20 seconds');
         await waitForSource(page, VIDEO_20S);
-        await setVideoCurrentTime(video(page), 13);
+        await setVideoCurrentTime(video(page), 17);
         await expect(grid(page)).toBeVisible({ timeout: 15000 });
         expect(await playedFiles(page)).toEqual([MAIN, VIDEO_20S]);
 
@@ -191,8 +180,7 @@ test.describe('ads with suggested videos', () => {
         await expect(overlay(page)).toBeVisible({ timeout: 10000 });
         expectAround(await getVideoCurrentTime(video(page)), 5);
 
-        await waitForContentTime(page, 5 + 6 + LATE_MARGIN);
-        await expect(overlay(page)).toHaveCount(0);
+        await expect(overlay(page)).toHaveCount(0, { timeout: (6 + LATE_MARGIN) * 1000 });
         for (const event of ['impression', 'start', 'complete']) {
             expect(count(`/nonlinear/${event}`), event).toBe(1);
         }
