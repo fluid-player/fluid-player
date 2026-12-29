@@ -252,6 +252,8 @@ async function pauseAt(page: Page, time: number) {
     await expect.poll(() => isPaused(page)).toBe(true);
     await setVideoCurrentTime(video(page), time);
     await expectTime(page, time);
+    // The time changes before the seek is done, and recordSeeks would count its late 'seeking' event
+    await expect.poll(() => page.evaluate(() => document.querySelector('video')!.seeking)).toBe(false);
 }
 
 async function expectTime(page: Page, time: number) {
