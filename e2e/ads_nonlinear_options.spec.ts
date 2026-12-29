@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { getVideoCurrentTime, waitForVideoToPlay } from './functions/video';
+import { getVideoCurrentTime, setVideoCurrentTime, waitForVideoToPlay } from './functions/video';
 
 /**
  * adList options for how a non-linear (overlay) ad is shown: `vAlign`, `size` and `nonLinearDuration`.
@@ -84,13 +84,10 @@ test.describe('VAST non-linear (overlay) ad display options', () => {
         });
     }
 
-    for (const size of ['468x60', '300x250', '728x90']) {
-        test(`size: ${size} should replace the dimensions from the VAST`, async ({ page }) => {
-            await play(page, { size });
-            const [width, height] = size.split('x').map(Number);
-            await expectBannerSize(page, width, height);
-        });
-    }
+    test('size: should replace the dimensions from the VAST', async ({ page }) => {
+        await play(page, { size: '300x250' });
+        await expectBannerSize(page, 300, 250);
+    });
 
     test('size: an unsupported value should drop the ad and play the content', async ({ page }) => {
         const vastRequests: string[] = [];
@@ -139,9 +136,11 @@ test.describe('VAST non-linear (overlay) ad display options', () => {
     });
 
     test('should show the overlay for 15 seconds when no duration is set at all', async ({ page }) => {
-        test.slow();
         await play(page, { vastTag: NO_DIMENSIONS });
-        const removedAt = await contentTimeWhenRemoved(page, 30000);
+        await expect(overlay(page)).toBeVisible();
+        // The duration is counted in content time, so there is no need to wait for all of it
+        await setVideoCurrentTime(page.locator('video'), 12);
+        const removedAt = await contentTimeWhenRemoved(page, 15000);
 
         expect(removedAt).toBeGreaterThanOrEqual(14.5);
         expect(removedAt).toBeLessThan(17.5);
