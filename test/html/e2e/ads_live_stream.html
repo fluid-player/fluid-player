@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E live HLS stream as content or as ad</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case"></video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?content=hls&ads=[{"roll":"midRoll","timer":4,"vastTag":"<path>"}]
+    // The HLS files are on demand, the test makes them live by changing the playlists
+    var params = new URLSearchParams(location.search);
+    var source = document.createElement('source');
+
+    if (params.get('content') === 'hls') {
+        source.src = '/static/media/stream/master.m3u8';
+        source.type = 'application/x-mpegURL';
+    } else {
+        source.src = '/static/media/content_60s.mp4';
+        source.type = 'video/mp4';
+    }
+    document.getElementById('fluid-player-e2e-case').appendChild(source);
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        hls: {
+            // Force hls.js in browsers with native HLS
+            overrideNative: true,
+        },
+        vastOptions: {
+            adList: JSON.parse(params.get('ads') || '[]'),
+        },
+    });
+</script>
+
+</body>
+</html>

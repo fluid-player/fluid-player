@@ -1,0 +1,34 @@
+<VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vast4.xsd" version="4.2">
+    <Ad id="1" adType="video">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>HLS ad that the test turns into a live stream</AdTitle>
+            <Creatives>
+                <Creative sequence="1" id="1">
+                    <Linear skipoffset="00:00:03">
+                        <Duration>00:00:00</Duration>
+                        <MediaFiles>
+                            <MediaFile id="1" delivery="streaming" type="application/vnd.apple.mpegurl" width="640" height="360">
+                                <![CDATA[ /static/media/ad_stream/master.m3u8 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                        <TrackingEvents>
+                            <Tracking event="start">http://www.example.com/tracking/start</Tracking>
+                            <Tracking event="firstQuartile">http://www.example.com/tracking/firstQuartile</Tracking>
+                            <Tracking event="midpoint">http://www.example.com/tracking/midpoint</Tracking>
+                            <Tracking event="thirdQuartile">http://www.example.com/tracking/thirdQuartile</Tracking>
+                            <Tracking event="complete">http://www.example.com/tracking/complete</Tracking>
+                            <Tracking event="skip">http://www.example.com/tracking/skip</Tracking>
+                            <Tracking event="pause">http://www.example.com/tracking/pause</Tracking>
+                            <Tracking event="resume">http://www.example.com/tracking/resume</Tracking>
+                            <Tracking event="progress" offset="00:00:02">http://www.example.com/tracking/progress-2</Tracking>
+                        </TrackingEvents>
+                    </Linear>
+                </Creative>
+            </Creatives>
+            <Impression id="">
+                <![CDATA[ http://www.example.com/tracking/impression ]]>
+            </Impression>
+        </InLine>
+    </Ad>
+</VAST>
