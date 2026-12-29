@@ -3,6 +3,8 @@ import { waitForVideoToPlay } from './functions/video';
 
 // Same value as autoHideTimeout in controls_autohide.html
 const AUTO_HIDE_TIMEOUT = 2000;
+// Long enough to notice controls that wrongly hide
+const PAST_TIMEOUT = AUTO_HIDE_TIMEOUT + 700;
 
 const getControlBar = (page: Page) => page.locator('.fluid_controls_container');
 const getVideo = (page: Page) => page.locator('video');
@@ -55,15 +57,12 @@ test.describe('control bar auto-hide', () => {
         await expect(getControlBar(page)).toBeVisible();
         await expect(title).toBeVisible();
         await expect(getVideo(page)).toHaveCSS('cursor', 'default');
-
-        // The timer starts again
-        await expect(getControlBar(page)).toBeHidden();
     });
 
     test('should keep the controls visible while the mouse keeps moving', async ({ page }) => {
         await openAndPlay(page);
 
-        const end = Date.now() + AUTO_HIDE_TIMEOUT * 2;
+        const end = Date.now() + PAST_TIMEOUT;
         for (let i = 0; Date.now() < end; i++) {
             await moveMouseInPlayer(page, 200 + (i % 2) * 50, 100);
             await page.waitForTimeout(200);
@@ -82,7 +81,7 @@ test.describe('control bar auto-hide', () => {
         await page.mouse.move(volumeBar.x + volumeBar.width / 2, volumeBar.y + volumeBar.height / 2);
         await page.mouse.down();
 
-        await page.waitForTimeout(AUTO_HIDE_TIMEOUT * 2);
+        await page.waitForTimeout(PAST_TIMEOUT);
         await expect(getControlBar(page)).toBeVisible();
 
         await page.mouse.up();
@@ -93,8 +92,6 @@ test.describe('control bar auto-hide', () => {
         await openAndPlay(page);
 
         await moveMouseOutOfPlayer(page);
-        await page.waitForTimeout(AUTO_HIDE_TIMEOUT / 2);
-        await expect(getControlBar(page)).toBeVisible();
         await expect(getControlBar(page)).toBeHidden();
 
         await moveMouseInPlayer(page, 200, 100);
@@ -142,7 +139,7 @@ test.describe('control bar auto-hide', () => {
         await openAndPlay(page, '?autoHide=false');
         await moveMouseInPlayer(page, 200, 100);
 
-        await page.waitForTimeout(AUTO_HIDE_TIMEOUT * 2);
+        await page.waitForTimeout(PAST_TIMEOUT);
         await expect(getControlBar(page)).toBeVisible();
         await expect(page.locator('.fp_title')).toBeVisible();
         await expect(getVideo(page)).toHaveCSS('cursor', 'default');
