@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E2E: remembered settings with ads</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style>
+        #fluid-player-e2e-case {
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?layout={"persistentSettings":{"volume":false}}&adList=[{"roll":"preRoll","vastTag":"<path>"}]
+    var params = new URLSearchParams(location.search);
+    var layoutControls = Object.assign({ playbackRateEnabled: true }, JSON.parse(params.get('layout') || '{}'));
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: layoutControls,
+        vastOptions: {
+            adList: JSON.parse(params.get('adList') || '[]'),
+        },
+    });
+</script>
+
+</body>
+</html>
