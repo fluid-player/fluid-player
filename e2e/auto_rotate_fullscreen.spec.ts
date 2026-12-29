@@ -5,11 +5,12 @@ import { waitForVideoToPlay } from './functions/video';
  * autoRotateFullScreen: a player in view opens in fullscreen when the phone or tablet is rotated to landscape.
  * It only works on iOS on purpose (FP-188), because browsers on Android did not allow it reliably.
  *
- * The device is simulated with its user agent, touch support and viewport. Swapping the width and height of the viewport
- * changes the orientation, just like rotating the device does.
+ * The device is simulated with its user agent, touch support and viewport. A rotation only changes the orientation that the
+ * page sees, not the size of the viewport, because Firefox closes fullscreen when that changes.
  */
-const PORTRAIT = { width: 390, height: 664 };
-const LANDSCAPE = { width: 664, height: 390 };
+const VIEWPORT = { width: 390, height: 664 };
+const PORTRAIT = 'portrait';
+const LANDSCAPE = 'landscape';
 
 const IPAD = 'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
@@ -25,16 +26,12 @@ const PLAYER_ID = 'fluid_video_wrapper_fluid-player-e2e-case';
 /** Whether the player has noticed that it is in (or out of) view, which decides if it reacts to a rotation */
 const waitForInView = (page: Page, inView: boolean) => expect(video(page)).toHaveJSProperty('inView', inView);
 
-const isLandscape = (page: Page) => page.evaluate(() => window.matchMedia('(orientation: landscape)').matches);
-
 async function open(page: Page, layout: object = { autoRotateFullScreen: true }, params: Record<string, string> = {}): Promise<void> {
     await page.goto(`/auto_rotate_fullscreen.html?${new URLSearchParams({ layout: JSON.stringify(layout), ...params })}`);
 }
 
-async function rotate(page: Page, viewport: { width: number, height: number }): Promise<void> {
-    await page.setViewportSize(viewport);
-    await expect.poll(() => isLandscape(page)).toBe(viewport === LANDSCAPE);
-}
+const rotate = (page: Page, orientation: typeof PORTRAIT | typeof LANDSCAPE) =>
+    page.evaluate((landscape) => (window as any).rotateDevice(landscape), orientation === LANDSCAPE);
 
 /** Tap to start the video. Browsers only allow fullscreen shortly after a tap, so rotate soon after this */
 async function start(page: Page): Promise<void> {
@@ -46,10 +43,21 @@ async function start(page: Page): Promise<void> {
 const settle = (page: Page) => page.waitForTimeout(500);
 
 test.describe('fullscreen when rotating the device', () => {
-    test.use({ viewport: PORTRAIT, hasTouch: true });
+    test.use({ viewport: VIEWPORT, hasTouch: true });
 
-    test.beforeEach(() => {
+    test.beforeEach(async ({ page }) => {
         console.log(`Running ${test.info().title}`);
+
+        await page.addInitScript(() => {
+            const landscape = Object.assign(new EventTarget(), { matches: false });
+            const matchMedia = window.matchMedia.bind(window);
+            window.matchMedia = (query) =>
+                query === '(orientation: landscape)' ? landscape as MediaQueryList : matchMedia(query);
+            (window as any).rotateDevice = (matches: boolean) => {
+                landscape.matches = matches;
+                landscape.dispatchEvent(new Event('change'));
+            };
+        });
     });
 
     test.describe('iPad', () => {
