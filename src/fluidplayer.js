@@ -108,6 +108,11 @@ const fluidPlayerClass = function () {
         self.videoPlayerId = playerNode.id;
         self.originalSrc = self.getCurrentSrc();
         self.isCurrentlyPlayingAd = false;
+        // Post-roll handling at the end of the video (FP-323): see runEndOfVideoFlowWhenReady
+        self.postRollInProgress = false;
+        self.endOfVideoFlowPending = false;
+        self.endOfVideoFlowDone = false;
+        self.endOfVideoFlowTimer = null;
         self.isCurrentlyShowingNonLinearAd = false;
         self.recentWaiting = false;
         self.latestVolume = 1;
@@ -372,6 +377,7 @@ const fluidPlayerClass = function () {
         playerNode.addEventListener('pause', self.onFluidPlayerPause);
         playerNode.addEventListener('error', self.onErrorDetection);
         playerNode.addEventListener('ended', self.onMainVideoEnded);
+        playerNode.addEventListener('playing', self.rearmEndOfVideoFlow);
         playerNode.addEventListener('durationchange', () => {
             self.currentVideoDuration = self.getCurrentVideoDuration();
         });
@@ -660,18 +666,101 @@ const fluidPlayerClass = function () {
             self.playPauseToggle();
         }
 
-        // Event listener doesn't wait on flags to be flipped from post roll ads, needs small time out to compensate
-        setTimeout(() => {
-            if (!self.isCurrentlyPlayingAd && self.displayOptions.suggestedVideos.configUrl) {
-                // Autoplay next video (FP-323) decides between the countdown, a retry of a failed suggested-videos
-                // refresh and the existing FP-271 end-of-video grid (which it shows when autoplay is off).
-                if (self.onAutoPlayVideoEnded) {
-                    self.onAutoPlayVideoEnded();
-                } else {
-                    self.displaySuggestedVideos();
-                }
+        self.runEndOfVideoFlowWhenReady();
+    };
+
+    /**
+     * Shows the end-of-video UI (autoplay countdown or suggested videos grid) once, after any post-roll.
+     *
+     * A post-roll starts from the end of the video (playRoll sets postRollInProgress), but a VPAID one only sets
+     * isCurrentlyPlayingAd once its VAST and script have loaded. When it ends or fails, switchToMainVideo reloads
+     * the main video and seeks back to its end, which fires 'ended' again. So the UI waits until no post-roll is in
+     * progress and the main video is back and settled, and the extra 'ended' events of that restore are ignored.
+     * Safety nets: a post-roll that never starts is given up after vastTimeout, one that never signals its end
+     * after its declared duration + 5 s.
+     */
+    self.runEndOfVideoFlowWhenReady = () => {
+        if (self.endOfVideoFlowPending || self.endOfVideoFlowDone) {
+            return;
+        }
+
+        self.endOfVideoFlowPending = true;
+        const waitStarted = Date.now();
+        let adStarted = null;
+
+        const check = () => {
+            self.endOfVideoFlowTimer = null;
+
+            if (!self.endOfVideoFlowPending) {
+                return;
             }
-        }, 100);
+
+            const player = self.domRef.player;
+            const adBusy = self.isCurrentlyPlayingAd || self.postRollInProgress;
+            const mainSettled = !adBusy && !player.seeking && player.readyState >= 1 && (player.ended || player.paused);
+
+            if (self.isCurrentlyPlayingAd && adStarted === null) {
+                adStarted = Date.now();
+            }
+
+            let gaveUp = false;
+            if (adBusy) {
+                const vastTimeout = self.displayOptions.vastOptions.vastTimeout || 5000;
+                const declared = self.vastOptions && Number(self.vastOptions.duration) > 0 ? Number(self.vastOptions.duration) * 1000 : 0;
+                gaveUp = adStarted === null
+                    ? Date.now() - waitStarted > vastTimeout + 1000
+                    : declared > 0 && Date.now() - adStarted > declared + 5000;
+            }
+
+            if (!mainSettled && !gaveUp) {
+                self.endOfVideoFlowTimer = setTimeout(check, 100);
+                return;
+            }
+
+            if (gaveUp) {
+                console.warn('[FP_WARNING] The post-roll ad did not finish in time; showing the end-of-video state.');
+                self.postRollInProgress = false;
+            }
+
+            self.endOfVideoFlowPending = false;
+            self.endOfVideoFlowDone = true;
+            self.showEndOfVideo();
+        };
+
+        check();
+    };
+
+    /** The main video plays again before its end (replay, seek back, next video): the next end shows the UI again. */
+    self.rearmEndOfVideoFlow = () => {
+        const player = self.domRef.player;
+
+        if (self.isCurrentlyPlayingAd || self.postRollInProgress || self.endOfVideoFlowPending) {
+            return;
+        }
+
+        if (!isFinite(player.duration) || player.currentTime < player.duration - 0.5) {
+            self.endOfVideoFlowDone = false;
+        }
+    };
+
+    self.cancelEndOfVideoFlow = () => {
+        clearTimeout(self.endOfVideoFlowTimer);
+        self.endOfVideoFlowTimer = null;
+        self.endOfVideoFlowPending = false;
+    };
+
+    self.showEndOfVideo = () => {
+        if (!self.displayOptions.suggestedVideos.configUrl) {
+            return;
+        }
+
+        // Autoplay next video (FP-323) decides between the countdown, a retry of a failed suggested-videos
+        // refresh and the existing FP-271 end-of-video grid (which it shows when autoplay is off).
+        if (self.onAutoPlayVideoEnded) {
+            self.onAutoPlayVideoEnded();
+        } else {
+            self.displaySuggestedVideos();
+        }
     };
 
     self.getCurrentTime = () => {
@@ -3452,6 +3541,7 @@ const fluidPlayerClass = function () {
     }
 
     self.destroy = () => {
+        self.cancelEndOfVideoFlow();
         self.domRef.player.classList.remove('js-fluid-player');
         const numDestructors = self.destructors.length;
 

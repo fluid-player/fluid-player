@@ -314,6 +314,11 @@ export default function (playerInstance, options) {
 
         const roll = playerInstance.rollsById[adToPlay.rollListId].roll;
         playerInstance.currentMediaSourceType = roll;
+
+        if (roll === 'postRoll') {
+            // The end-of-video UI waits for this post-roll (see runEndOfVideoFlowWhenReady), until switchToMainVideo
+            playerInstance.postRollInProgress = true;
+        }
     };
 
     playerInstance.backupMainVideoContentTime = (rollListId) => {
@@ -1402,6 +1407,7 @@ export default function (playerInstance, options) {
         playerInstance.setCurrentTimeAndPlay(newCurrentTime, playerInstance.autoplayAfterAd);
 
         playerInstance.isCurrentlyPlayingAd = false;
+        playerInstance.postRollInProgress = false;
 
         playerInstance.deleteVastAdElements();
 

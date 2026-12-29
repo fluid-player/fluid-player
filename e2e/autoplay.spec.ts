@@ -767,4 +767,65 @@ test.describe('autoplay next video (FP-323)', () => {
             .map((sel) => getComputedStyle(document.querySelector(sel)!).borderTopLeftRadius));
         expect(radii).toEqual(['0px', '0px', '0px']);
     });
+
+    /**
+     * Post-roll ads (AC 2.1, 6.1): the countdown or the grid only comes once the post-roll has finished or failed
+     * and the main video is back in its end state. Each test plays the clip through, because seeking to the very
+     * end can skip a post-roll, as on master.
+     */
+    async function expectOneCountdownThatStays(page: Page) {
+        await expectOverlayOpen(page);
+        await page.waitForTimeout(1500); // the overlay must not be closed by the main video coming back
+        await expect(overlay(page)).toHaveClass(/fluid_autoplay_overlay_open/);
+        expect((await eventNames(page)).filter((n) => n === 'autoPlayCountdownStarted')).toHaveLength(1);
+        await expectPlaying(page, NEXT_CLIP, 15000);
+        await expect.poll(async () => (await eventNames(page)).filter((n) => n === 'autoPlayCompleted')).toHaveLength(1);
+    }
+
+    test('T36 a VPAID post-roll plays to its end before the countdown starts (AC 2.1)', async ({ page }) => {
+        await open(page, { vastOptions: { allowVPAID: true, adList: [{ roll: 'postRoll', vastTag: '/static/e2e/vpaid_lifecycle.xml' }] } });
+        await play(page);
+        // The creative starts, then sends AdStopped about 1.5 s later: no countdown while it runs.
+        await page.waitForFunction(() => !!document.querySelector('.fluid_vpaid_iframe, .fluid_vpaid_slot'), null, { timeout: 15000 });
+        await page.waitForTimeout(800);
+        expect(await eventNames(page)).not.toContain('autoPlayCountdownStarted');
+        await expectOneCountdownThatStays(page);
+    });
+
+    test('T37 a VPAID post-roll that fails still leads to the countdown, once (AC 2.1, 11)', async ({ page }) => {
+        await open(page, { vastOptions: { allowVPAID: true, adList: [{ roll: 'postRoll', vastTag: '/static/e2e/vpaid_lifecycle_error.xml' }] } });
+        await play(page);
+        await expectOneCountdownThatStays(page);
+    });
+
+    test('T38 a VAST post-roll whose main video reloads slowly: the countdown waits for the main video (AC 2.1)', async ({ page }) => {
+        let mainRequests = 0;
+        await page.route(/content_3s\.webm/, async (route) => {
+            mainRequests += 1;
+            if (mainRequests > 1) { await new Promise((r) => setTimeout(r, 2500)); } // the reload after the ad
+            await route.continue();
+        });
+        await open(page, { vastOptions: { adList: [{ roll: 'postRoll', vastTag: '/static/e2e/autoplay_postroll.xml' }] } });
+        await play(page);
+        await expectOneCountdownThatStays(page);
+    });
+
+    test('T39 a post-roll whose VAST fails to load still leads to the countdown, once (AC 2.1, 11)', async ({ page }) => {
+        await open(page, { vastOptions: { adList: [{ roll: 'postRoll', vastTag: '/static/e2e/missing_postroll.xml' }] } });
+        await play(page);
+        await expectOneCountdownThatStays(page);
+    });
+
+    test('T40 with autoplay off, the grid shows after a VPAID post-roll, not over it (AC 6.1, regression 7)', async ({ page }) => {
+        await open(page, {
+            layoutControls: { autoPlayNextVideo: { defaultState: false } },
+            vastOptions: { allowVPAID: true, adList: [{ roll: 'postRoll', vastTag: '/static/e2e/vpaid_lifecycle.xml' }] },
+        });
+        await play(page);
+        await page.waitForFunction(() => !!document.querySelector('.fluid_vpaid_iframe, .fluid_vpaid_slot'), null, { timeout: 15000 });
+        await page.waitForTimeout(800);
+        await expect(grid(page)).not.toBeVisible();
+        await expect(grid(page)).toBeVisible({ timeout: 10000 });
+        expect(await currentSrc(page)).toContain(MAIN_CLIP);
+    });
 });
