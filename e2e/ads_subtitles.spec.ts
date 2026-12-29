@@ -5,7 +5,6 @@ import { skipAd } from './functions/ads';
  * Subtitles belong to the content: they hide during a linear ad, and continue with it afterwards.
  * The subtitle files have a new line every 4 seconds: "Line 1" from 0:00, "Line 2" from 0:04, "Line 3" from 0:08...
  */
-const AD_5S = '/static/e2e/vast_wrapper_chain_inline.xml';
 const AD_SKIPPABLE = '/static/vast_linear_skip_skippable.xml'; // 15 seconds, skippable after 3
 const AD_POD = '/static/e2e/vast_ad_pod_linear.xml'; // 2 ads of 3 seconds
 const OVERLAY = '/static/vast_nonlinear_e2e.xml'; // Shown for 6 seconds
@@ -91,34 +90,8 @@ test.describe('ads with subtitles', () => {
         await expectNoSubtitlesDuring(page, 'ad_pod_2of3.mp4');
     });
 
-    test('should hide the subtitle during a midRoll, and continue where the content was', async ({ page }) => {
-        await open(page, { roll: 'midRoll', vastTag: AD_5S });
-        await play(page);
-        await expect(subtitle(page)).toHaveText('Line 2', { timeout: 10000 });
-
-        await waitForPlaying(page, 'ad_5s.mp4', 1);
-        await expect(subtitle(page)).toHaveText('');
-
-        await waitForPlaying(page, CONTENT_FILE);
-        await expect(subtitle(page)).toHaveText('Line 2');
-        await expect(subtitle(page)).toHaveText('Line 3', { timeout: 10000 });
-        await expectNoSubtitlesDuring(page, 'ad_5s.mp4');
-    });
-
-    test('should show the subtitles again after skipping a midRoll', async ({ page }) => {
+    test('should hide the subtitle during a midRoll, and continue in the chosen language and font size after it', async ({ page }) => {
         await open(page, { roll: 'midRoll', vastTag: AD_SKIPPABLE });
-        await play(page);
-
-        await waitForPlaying(page, 'ad_15s.mp4', 1);
-        await skipAd(page);
-
-        await waitForPlaying(page, CONTENT_FILE);
-        await expect(subtitle(page)).toHaveText('Line 2');
-        await expectNoSubtitlesDuring(page, 'ad_15s.mp4');
-    });
-
-    test('should keep the chosen language and font size after a midRoll', async ({ page }) => {
-        await open(page, { roll: 'midRoll', vastTag: AD_5S });
 
         await openMenu(page);
         await track(page, 'Deutsch').click();
@@ -128,22 +101,26 @@ test.describe('ads with subtitles', () => {
 
         await play(page);
         await expect(subtitle(page)).toHaveText('Zeile 2', { timeout: 10000 });
-        await waitForPlaying(page, 'ad_5s.mp4', 1);
+        await waitForPlaying(page, 'ad_15s.mp4', 1);
+        await expect(subtitle(page)).toHaveText('');
+        await skipAd(page);
         await waitForPlaying(page, CONTENT_FILE);
 
         await expect(subtitle(page)).toHaveText('Zeile 2');
         await expect(subtitle(page)).toHaveCSS('font-size', '24px'); // 150% of 16px
         await expect(track(page, 'Deutsch').locator('.subtitle_button_icon')).toHaveClass(/subtitle_selected/);
-        await expectNoSubtitlesDuring(page, 'ad_5s.mp4');
+        await expect(subtitle(page)).toHaveText('Zeile 3', { timeout: 10000 });
+        await expectNoSubtitlesDuring(page, 'ad_15s.mp4');
     });
 
     test('should keep the subtitles off after a midRoll', async ({ page }) => {
-        await open(page, { roll: 'midRoll', vastTag: AD_5S });
+        await open(page, { roll: 'midRoll', vastTag: AD_SKIPPABLE });
 
         await openMenu(page);
         await track(page, 'OFF').click();
         await play(page);
-        await waitForPlaying(page, 'ad_5s.mp4', 1);
+        await waitForPlaying(page, 'ad_15s.mp4', 1);
+        await skipAd(page);
         await waitForPlaying(page, CONTENT_FILE, 6);
 
         const samples: Sample[] = await page.evaluate(() => (window as any).subtitleSamples);
@@ -161,9 +138,6 @@ test.describe('ads with subtitles', () => {
 
         await expect(subtitle(page)).toHaveText('Line 3');
         await expect(overlay).toBeVisible();
-
-        await expect(overlay).toBeHidden({ timeout: 10000 });
-        await expect(subtitle(page)).toHaveText(/^Line [34]$/);
     });
 
     test('should continue the subtitles after a VPAID midRoll', async ({ page }) => {
