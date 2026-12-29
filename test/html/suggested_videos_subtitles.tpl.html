@@ -17,14 +17,14 @@
 
 <h1>Video with no subtitles initially, two video sources</h1>
 <video id="fluid-player-e2e-case">
-    <source src='https://cdn.fluidplayer.com/videos/valerian-1080p.mkv' data-fluid-hd title="1080p" type='video/mp4'/>
-    <source src='https://cdn.fluidplayer.com/videos/valerian-720p.mkv' data-fluid-hd title="720p" type='video/mp4'/>
-    <source src='http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4' title="480p" type='video/mp4'/>
+    <source src='/static/media/quality_1080p.mkv' data-fluid-hd title="1080p" type='video/mp4'/>
+    <source src='/static/media/quality_720p.mkv' data-fluid-hd title="720p" type='video/mp4'/>
+    <source src='/static/media/quality_480p.mkv' title="480p" type='video/mp4'/>
 </video>
 
 <h1>Video with no subtitles initially, only 1 video source</h1>
 <video id="fluid-player-e2e-case-2">
-    <source src="http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4" type="video/mp4"/>
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
     <track label="English" kind="metadata" srclang="en" src="/static/subtitles/english.vtt" default>
     <track label="Deutsch" kind="metadata" srclang="de" src="/static/subtitles/deutsch.vtt">
 </video>

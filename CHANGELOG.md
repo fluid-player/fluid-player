@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 3.61.0 (2026-12-22)
+* [Pull #985](https://github.com/fluid-player/fluid-player/pull/985) Generated test media library: replace third-party videos, streams and images in e2e tests and demo pages
+* [Pull #947](https://github.com/fluid-player/fluid-player/pull/947) VAST MediaFile request returns OK but doesn't play the video
+
 ## 3.61.0 (2026-10-21)
 *  [Pull #943](https://github.com/fluid-player/fluid-player/pull/943) [GitHub_940] VAST media pre-check drops playable ads when the creative CDN sends no CORS headers
 *  [Pull #942](https://github.com/fluid-player/fluid-player/pull/942) [GitHub_808] controls don't autohide from mouse input if device also has touch input

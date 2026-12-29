@@ -21,6 +21,8 @@ const TRACKING_ORDER = [
     'complete',
 ];
 
+const SAME_TICK_EVENTS = 3; // creativeView, impression, start
+
 async function trackRequests(page: Page): Promise<string[]> {
     const hits: string[] = [];
     await page.route('http://www.example.com/**', async (route) => {
@@ -63,9 +65,14 @@ test.describe('VPAID linear ad lifecycle', () => {
         await expect.poll(async () => callNames(await getVpaidCalls(page)), { timeout: 10000 })
             .toContain('emit:AdStopped');
 
-        // Tracking URLs: each fired exactly once, in lifecycle order
+        // Tracking URLs: each fired exactly once. The creative emits AdStarted, AdImpression and AdVideoStart in the
+        // same tick, so the player sends their pixels at once and the browser may reorder those three (Firefox does).
+        // VPAID 2.0 table 2.5.3 only maps each event to its URL, so only the later, time-separated events keep order.
         await expect.poll(() => hits.length, { timeout: 10000 }).toBeGreaterThanOrEqual(TRACKING_ORDER.length);
-        expect(hits.filter((h) => h !== 'error')).toEqual(TRACKING_ORDER);
+        const tracked = hits.filter((h) => h !== 'error');
+        expect(tracked.slice(0, SAME_TICK_EVENTS)).toHaveLength(SAME_TICK_EVENTS);
+        expect(tracked.slice(0, SAME_TICK_EVENTS).sort()).toEqual(TRACKING_ORDER.slice(0, SAME_TICK_EVENTS).sort());
+        expect(tracked.slice(SAME_TICK_EVENTS)).toEqual(TRACKING_ORDER.slice(SAME_TICK_EVENTS));
     });
 
     test('should remove the VPAID slot and play the main video after AdStopped', async ({ page }) => {
@@ -77,10 +84,10 @@ test.describe('VPAID linear ad lifecycle', () => {
         await expect.poll(async () => callNames(await getVpaidCalls(page))).toContain('emit:AdStopped');
         await expect(page.locator('.fluid_vpaid_slot')).toHaveCount(0);
 
-        // The 20s content video is now playing
+        // The 60s content video is now playing
         await page.waitForFunction(() => {
             const v = document.querySelector('video') as HTMLVideoElement | null;
-            return !!v && !v.paused && v.currentTime > 0 && Math.round(v.duration) === 20;
+            return !!v && !v.paused && v.currentTime > 0 && Math.round(v.duration) === 60;
         }, undefined, { timeout: 15000 });
     });
 
@@ -99,7 +106,7 @@ test.describe('VPAID linear ad lifecycle', () => {
 
         await page.waitForFunction(() => {
             const v = document.querySelector('video') as HTMLVideoElement | null;
-            return !!v && !v.paused && v.currentTime > 0 && Math.round(v.duration) === 20;
+            return !!v && !v.paused && v.currentTime > 0 && Math.round(v.duration) === 60;
         }, undefined, { timeout: 15000 });
     });
 });

@@ -3,19 +3,19 @@
         "id": 0,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             },
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_480p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "480p"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/10/640/360",
-        "title": "Big Buck Bunny",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_01.jpg",
+        "title": "Video 01",
         "subtitles": [
             {
                 "label": "English",
@@ -40,13 +40,13 @@
         "id": 1,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             },
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_1080p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "1080p",
                 "hd": "true"
@@ -65,22 +65,22 @@
                 "default": true
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/20/640/360",
-        "title": "Elephant Dream",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_02.jpg",
+        "title": "Video 02",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 2,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/29/640/360",
-        "title": "For Bigger Blazes",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_03.jpg",
+        "title": "Video 03",
         "subtitles": [
             {
                 "label": "English",
@@ -100,14 +100,14 @@
         "id": 3,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/37/640/360",
-        "title": "For Bigger Escape",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_04.jpg",
+        "title": "Video 04",
         "subtitles": [
             {
                 "label": "English",
@@ -132,28 +132,28 @@
         "id": 4,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/42/640/360",
-        "title": "For Bigger Fun",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_05.jpg",
+        "title": "Video 05",
         "configUrl" : "/static/suggested_videos_example_v2.json"
     },
     {
         "id": 5,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/48/640/360",
-        "title": "For Bigger Joyrides",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_06.jpg",
+        "title": "Video 06",
         "subtitles": [
             {
                 "label": "English",
@@ -173,14 +173,14 @@
         "id": 6,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/54/640/360",
-        "title": "For Bigger Meltdowns",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_07.jpg",
+        "title": "Video 07",
         "subtitles": [
             {
                 "label": "English",
@@ -205,14 +205,14 @@
         "id": 7,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/64/640/360",
-        "title": "Sintel",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_08.jpg",
+        "title": "Video 08",
         "subtitles": [
             {
                 "label": "English",
@@ -237,14 +237,14 @@
         "id": 8,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/76/640/360",
-        "title": "Subaru Outback On Street And Dirt",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_09.jpg",
+        "title": "Video 09",
         "subtitles": [
             {
                 "label": "English",
@@ -269,14 +269,14 @@
         "id": 9,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/88/640/360",
-        "title": "Tears of Steel",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_10.jpg",
+        "title": "Video 10",
         "subtitles": [
             {
                 "label": "English",
@@ -301,14 +301,14 @@
         "id": 10,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/96/640/360",
-        "title": "Volkswagen GTI Review",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_11.jpg",
+        "title": "Video 11",
         "subtitles": [
             {
                 "label": "English",
@@ -333,14 +333,14 @@
         "id": 11,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/101/640/360",
-        "title": "We Are Going On Bullrun",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_12.jpg",
+        "title": "Video 12",
         "subtitles": [
             {
                 "label": "English",
@@ -365,14 +365,14 @@
         "id": 12,
         "sources": [
             {
-                "url": "https://cdn.fluidplayer.com/videos/valerian-480p.mkv",
+                "url": "/static/media/quality_720p.mkv",
                 "mimeType": "video/mp4",
                 "resolution": "720p",
                 "hd": "true"
             }
         ],
-        "thumbnailUrl": "https://picsum.photos/id/110/640/360",
-        "title": "What care can you get for a grand?",
+        "thumbnailUrl": "/static/media/thumbnails/suggested_13.jpg",
+        "title": "Video 13",
         "subtitles": [
             {
                 "label": "English",

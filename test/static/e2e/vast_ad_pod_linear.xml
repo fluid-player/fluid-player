@@ -12,8 +12,8 @@
                             <Tracking event="complete"><![CDATA[ http://e2e-track.test/complete/pod2 ]]></Tracking>
                         </TrackingEvents>
                         <MediaFiles>
-                            <MediaFile id="pod2" delivery="progressive" type="video/webm" width="320" height="180">
-                                <![CDATA[ /static/e2e/video_3s.webm ]]>
+                            <MediaFile id="pod2" delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_pod_2of3.mp4 ]]>
                             </MediaFile>
                         </MediaFiles>
                     </Linear>
@@ -34,8 +34,8 @@
                             <Tracking event="complete"><![CDATA[ http://e2e-track.test/complete/standalone ]]></Tracking>
                         </TrackingEvents>
                         <MediaFiles>
-                            <MediaFile id="standalone" delivery="progressive" type="video/webm" width="320" height="180">
-                                <![CDATA[ /static/e2e/video_3s.webm ]]>
+                            <MediaFile id="standalone" delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_5s.mp4 ]]>
                             </MediaFile>
                         </MediaFiles>
                     </Linear>
@@ -56,8 +56,8 @@
                             <Tracking event="complete"><![CDATA[ http://e2e-track.test/complete/pod1 ]]></Tracking>
                         </TrackingEvents>
                         <MediaFiles>
-                            <MediaFile id="pod1" delivery="progressive" type="video/webm" width="320" height="180">
-                                <![CDATA[ /static/e2e/video_3s.webm ]]>
+                            <MediaFile id="pod1" delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_pod_1of3.mp4 ]]>
                             </MediaFile>
                         </MediaFiles>
                     </Linear>

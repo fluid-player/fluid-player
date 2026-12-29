@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fluid Player test logo</title>
+<!-- Player logo image (layoutControls.logo) in the test media design system (DESIGN.md), on a transparent background.
+     Query: ?hover=1 for the mouse-over image -->
+<style>
+    @font-face { font-family: "Open Sans"; src: url(fonts/OpenSans-latin.woff2) format("woff2"); font-weight: 300 800; font-display: block; }
+
+    html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+    .logo {
+        height: 100vh; display: flex; align-items: center; gap: 14vh; padding: 0 12vh; box-sizing: border-box;
+        font-family: "Open Sans", sans-serif; font-size: 40vh; font-weight: 700; letter-spacing: -.03em; color: #fff;
+        text-shadow: 0 1px 8px rgba(8, 50, 90, .5);
+    }
+    .blob {
+        width: 54vh; aspect-ratio: 1.1; flex: none; border-radius: 42% 58% 63% 37% / 45% 38% 62% 55%;
+        background: linear-gradient(140deg, #9beaff, #22baed); box-shadow: 0 2px 8px rgba(8, 50, 90, .35);
+    }
+    .hover .logo { color: #9beaff; }
+    .hover .blob { background: linear-gradient(140deg, #ffffff, #9beaff); rotate: 13deg; }
+</style>
+</head>
+<body>
+<div class="logo"><span class="blob"></span>Test logo</div>
+<script>
+    if (new URLSearchParams(location.search).get('hover') === '1') document.body.classList.add('hover');
+</script>
+</body>
+</html>

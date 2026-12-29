@@ -33,7 +33,11 @@ export default defineConfig({
 
     {
       name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
+      use: {
+        ...devices['Desktop Firefox'],
+        // Firefox shows its own Picture-in-Picture button on videos of 45 s or more, and it takes clicks meant for the player's menus
+        launchOptions: { firefoxUserPrefs: { 'media.videocontrols.picture-in-picture.video-toggle.enabled': false } },
+      },
     },
 
     // {

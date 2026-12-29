@@ -44,7 +44,7 @@
                         </TrackingEvents>
                         <NonLinear width="480" height="90" minSuggestedDuration="00:00:06" scalable="true" maintainAspectRatio="true">
                             <StaticResource creativeType="image/png">
-                                <![CDATA[ /static/logo.png ]]>
+                                <![CDATA[ /static/media/banner_480x90.png ]]>
                             </StaticResource>
 
                             <NonLinearClickTracking>

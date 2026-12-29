@@ -25,14 +25,14 @@ test.describe('HLS quality switching', () => {
     test.beforeEach(async ({ page }) => {
         await page.addInitScript(() => { try { if (!sessionStorage.getItem('keep')) localStorage.clear(); } catch (e) { /* ignore */ } });
         await page.goto('/hls_quality.html');
-        await page.waitForFunction(() => (window as any).instance?.hlsInstance()?.levels?.length === 2);
+        await page.waitForFunction(() => (window as any).instance?.hlsInstance()?.levels?.length === 3);
     });
 
     test('lists every rendition sorted by height plus auto, with auto selected', async ({ page }) => {
         await startAndOpenMenu(page);
 
         const items = page.locator('.fluid_video_source_list_item');
-        await expect(items).toHaveText(['360p', '240p', 'auto']);
+        await expect(items).toHaveText(['720p', '540p', '360p', 'auto']);
         await expect(qualityItem(page, 'auto').locator('.source_button_icon')).toHaveClass(/source_selected/);
         await expect(page.locator('.source_selected')).toHaveCount(1);
         expect((await hlsState(page)).auto).toBe(true);
@@ -41,10 +41,10 @@ test.describe('HLS quality switching', () => {
     test('selecting a rendition switches the hls.js level and the selected marker', async ({ page }) => {
         await startAndOpenMenu(page);
 
-        await qualityItem(page, '240p').click();
+        await qualityItem(page, '360p').click();
 
         await expect.poll(() => hlsState(page)).toEqual({ level: 0, auto: false });
-        await expect(qualityItem(page, '240p').locator('.source_button_icon')).toHaveClass(/source_selected/);
+        await expect(qualityItem(page, '360p').locator('.source_button_icon')).toHaveClass(/source_selected/);
         await expect(page.locator('.source_selected')).toHaveCount(1);
         // The menu closes after a selection
         await expect(page.locator('.fluid_video_sources_list')).toBeHidden();
@@ -56,7 +56,7 @@ test.describe('HLS quality switching', () => {
 
     test('switching back to auto restores adaptive level selection', async ({ page }) => {
         await startAndOpenMenu(page);
-        await qualityItem(page, '360p').click();
+        await qualityItem(page, '540p').click();
         await expect.poll(() => hlsState(page)).toEqual({ level: 1, auto: false });
 
         await page.locator('.fluid_control_video_source').click();
@@ -69,19 +69,19 @@ test.describe('HLS quality switching', () => {
 
     test('chosen quality persists across a page reload', async ({ page }) => {
         await startAndOpenMenu(page);
-        await qualityItem(page, '240p').click();
+        await qualityItem(page, '360p').click();
         await expect.poll(() => hlsState(page)).toEqual({ level: 0, auto: false });
 
         // beforeEach's storage clearing is skipped on reload via the session flag
         await page.evaluate(() => sessionStorage.setItem('keep', '1'));
         await page.reload();
-        await page.waitForFunction(() => (window as any).instance?.hlsInstance()?.levels?.length === 2);
+        await page.waitForFunction(() => (window as any).instance?.hlsInstance()?.levels?.length === 3);
         await page.locator('.fluid_button_play').click();
         await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement).currentTime > 0.5);
 
         expect(await hlsState(page)).toEqual({ level: 0, auto: false });
         await page.locator('.fluid_control_video_source').click();
-        await expect(qualityItem(page, '240p').locator('.source_button_icon')).toHaveClass(/source_selected/);
+        await expect(qualityItem(page, '360p').locator('.source_button_icon')).toHaveClass(/source_selected/);
         await expect(page.locator('.source_selected')).toHaveCount(1);
     });
 });

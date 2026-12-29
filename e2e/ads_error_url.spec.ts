@@ -22,8 +22,8 @@ test.describe('vast error url', () => {
         await expect.poll(() => tracked).toContain('impression');
         await waitForVideoToPlay(page.locator('video'));
 
-        // Let the 3s ad run to completion and the content start
-        await expect(page.locator('video')).toHaveAttribute('src', /video_3s\.webm/);
+        // Let the 5s ad run to completion and the content start
+        await expect(page.locator('video')).toHaveAttribute('src', /content_60s\.mp4/, { timeout: 15000 });
         await page.waitForTimeout(1000);
 
         expect(tracked.filter((it) => it.startsWith('error'))).toEqual([]);
