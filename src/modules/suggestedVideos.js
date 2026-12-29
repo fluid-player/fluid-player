@@ -1,22 +1,37 @@
 export default function (playerInstance, options) {
     playerInstance.suggestedVideosGrid = null;
+    // The parsed suggested-videos list from the latest config fetch. Retained (not just the rendered grid) so the
+    // autoplay countdown can read the next video's metadata — thumbnail, title, sources (FP-323, Scenario 2.8).
+    playerInstance.suggestedVideosList = null;
 
+    // Returns the request promise so autoplay can retry a failed refresh at the end of a video and wait for it
+    // (FP-323, Scenario 11.7). Existing callers ignore the return value.
     playerInstance.generateSuggestedVideoList = () => {
         const configUrl = playerInstance.displayOptions.suggestedVideos.configUrl;
 
         if (!configUrl) {
-            return;
+            return Promise.resolve();
         }
 
-        playerInstance.sendRequestAsync(configUrl, false, 5000).then(({response}) => {
+        let listParsed = false;
+
+        return playerInstance.sendRequestAsync(configUrl, false, 5000).then(({response}) => {
             const config = JSON.parse(response);
-            const suggestedVideosGrid = playerInstance.generateSuggestedVideoGrid(config);
 
-            playerInstance.suggestedVideosGrid = suggestedVideosGrid;
+            // Keep the parsed list before building the grid. The grid needs 12 items and throws on fewer (an existing
+            // limitation); autoplay only needs the list, so a short feed must not lose it (FP-323, Scenario 2.8).
+            playerInstance.suggestedVideosList = Array.isArray(config) ? config : null;
+            listParsed = true;
 
+            playerInstance.suggestedVideosGrid = playerInstance.generateSuggestedVideoGrid(config);
         }).catch(err => {
+            // A failed request or an unparseable response leaves no next video, so autoplay treats it as end of queue
+            // (FP-323, Scenario 11.5). A grid error after a good parse keeps the list.
+            if (!listParsed) {
+                playerInstance.suggestedVideosList = null;
+            }
             console.error('[FP_ERROR] given suggested videos config url is invalid or not found.', err);
-        })
+        });
     };
 
     playerInstance.generateSuggestedVideoGrid = (config) => {
