@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>VOD with chapters (file and list)</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        .player {
+            width: 90%;
+            max-width: 960px;
+        }
+
+        pre {
+            max-height: 12em;
+            overflow: auto;
+            background: #f4f4f4;
+            padding: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Player A: chapters from a WebVTT file</h2>
+<video id="player-a" class="player">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+</video>
+<p>
+    <button type="button" onclick="print('a-output', playerA.getChapters())">getChapters()</button>
+    <button type="button" onclick="print('a-output', playerA.getCurrentChapter())">getCurrentChapter()</button>
+</p>
+<pre id="a-output"></pre>
+
+<h2>Player B: the same chapters as a list</h2>
+<video id="player-b" class="player">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+</video>
+<p>
+    <button type="button" onclick="print('b-output', playerB.getChapters())">getChapters()</button>
+    <button type="button" onclick="print('b-output', playerB.getCurrentChapter())">getCurrentChapter()</button>
+</p>
+<pre id="b-output"></pre>
+
+<h2>chapterChange events</h2>
+<pre id="event-log"></pre>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Player A: a WebVTT chapters file (requested without credentials; needs CORS headers on another domain)
+    var playerA = fluidPlayer('player-a', {
+        layoutControls: {
+            chapters: {
+                file: '/static/e2e/chapters.vtt'
+            }
+        }
+    });
+
+    // Player B: an inline list, times in seconds. endTime is optional: without it a chapter runs to the next one
+    var playerB = fluidPlayer('player-b', {
+        layoutControls: {
+            chapters: {
+                list: [
+                    { startTime: 0, title: 'Intro' },
+                    { startTime: 15, title: 'Part one' },
+                    { startTime: 30, title: 'Part two' },
+                    { startTime: 45, endTime: 60, title: 'Credits' }
+                ]
+            }
+        }
+    });
+
+    function print(id, value) {
+        document.getElementById(id).textContent = JSON.stringify(value, null, 2);
+    }
+
+    function logChapterChange(name) {
+        return function (event, additionalInfo) {
+            var chapter = event.detail.chapter;
+            var line = name + ': ' + (chapter ? chapter.index + ' "' + chapter.title + '"' : 'null (untitled stretch)') +
+                ' [' + additionalInfo.mediaSourceType + ']\n';
+            document.getElementById('event-log').textContent += line;
+        };
+    }
+
+    playerA.on('chapterChange', logChapterChange('Player A'));
+    playerB.on('chapterChange', logChapterChange('Player B'));
+</script>
+
+</body>
+</html>

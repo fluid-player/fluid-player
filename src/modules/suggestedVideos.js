@@ -45,6 +45,9 @@ export default function (playerInstance, options) {
     };
 
     playerInstance.resetPlayer = (sources, subtitles, configUrl) => {
+        // The chapters belong to the previous video
+        playerInstance.clearChapters();
+
         const videoDOM = playerInstance.domRef.wrapper.querySelector(`#${playerInstance.videoPlayerId}`);
         videoDOM.innerHTML = '';
 

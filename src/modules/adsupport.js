@@ -30,6 +30,9 @@ export default function (playerInstance, options) {
     playerInstance.renderLinearAd = (ad, backupTheVideoTime) => {
         playerInstance.toggleLoader(false);
 
+        // The progress bar shows the ad's timeline now
+        playerInstance.hideChapters();
+
         // Reset live indicator
         playerInstance.hideLiveIndicator();
         playerInstance.isLiveStream = null;
@@ -1427,6 +1430,9 @@ export default function (playerInstance, options) {
         if (playerInstance.displayOptions.vastOptions.showProgressbarMarkers) {
             playerInstance.showAdMarkers();
         }
+
+        // After the played bar's colour reset above, once the reloaded content is ready
+        playerInstance.showChaptersWhenContentReady();
 
         if (playerInstance.hasTitle()) {
             const title = playerInstance.domRef.wrapper.querySelector('.fp_title');
