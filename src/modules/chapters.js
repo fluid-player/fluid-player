@@ -213,6 +213,9 @@ export default function (playerInstance) {
         duration: 0,
         loadToken: 0,
         lastFiredIndex: null,
+        // Last content time checked for a chapter change, and the time to get back to after an ad before the next check
+        lastContentTime: 0,
+        resumeTime: null,
         contentStarted: false,
         lastTouchTime: 0,
         showWhenContentReady: false,
@@ -482,7 +485,10 @@ export default function (playerInstance) {
 
         progressContainer.classList.remove('fluid_chapters_on');
         progressContainer.style.removeProperty('--fluid-chapters-mask');
-        progressContainer.style.removeProperty('--fluid-chapters-played');
+        ['played', 'track'].forEach((name) => {
+            progressContainer.style.removeProperty(`--fluid-chapters-${name}`);
+            progressContainer.style.removeProperty(`--fluid-chapters-${name}-image`);
+        });
         stopResizeObserver();
         state.drawnGaps = null;
         state.drawnWidth = null;
@@ -568,6 +574,14 @@ export default function (playerInstance) {
             return;
         }
 
+        // The content resumes slightly before the ad break: replaying those moments is not a chapter change
+        if (state.resumeTime !== null && player.currentTime < state.resumeTime) {
+            return;
+        }
+
+        state.resumeTime = null;
+        state.lastContentTime = player.currentTime;
+
         const chapter = findChapter(player.currentTime);
         const index = chapter ? chapter.index : null;
 
@@ -582,9 +596,10 @@ export default function (playerInstance) {
     /**
      * Shows the drawn chapters (after a linear ad, or when first drawn). Safe to call at any time.
      *
-     * The played bar's colour is captured here from its computed style, because with chapters on it's painted by
-     * a pseudo-element. Code that changes the played bar's inline colour while chapters are shown must call this
-     * again (on master only ad code does, and chapters are hidden then).
+     * The track's and played bar's backgrounds are captured here from their computed styles (they may come from the
+     * publisher's CSS), because with chapters on they're painted by pseudo-elements. Code that changes the played bar's
+     * inline colour while chapters are shown must call this again (on master only ad code does, and chapters are
+     * hidden then).
      */
     playerInstance.showChapters = () => {
         if (state.status !== 'hidden' && state.status !== 'shown') {
@@ -597,10 +612,15 @@ export default function (playerInstance) {
         }
 
         const { progressContainer, progressCurrent } = playerInstance.domRef.controls;
+        const progressTrack = progressCurrent.parentNode;
 
         layoutGaps();
         progressContainer.classList.remove('fluid_chapters_on');
-        progressContainer.style.setProperty('--fluid-chapters-played', getComputedStyle(progressCurrent).backgroundColor);
+        [['played', progressCurrent], ['track', progressTrack]].forEach(([name, element]) => {
+            const { backgroundColor, backgroundImage } = getComputedStyle(element);
+            progressContainer.style.setProperty(`--fluid-chapters-${name}`, backgroundColor);
+            progressContainer.style.setProperty(`--fluid-chapters-${name}-image`, backgroundImage);
+        });
         // Before buildMask(): a hidden gap has no used width
         state.elements.holder.style.display = '';
         progressContainer.style.setProperty('--fluid-chapters-mask', buildMask());
@@ -658,6 +678,7 @@ export default function (playerInstance) {
 
         if (state.status === 'shown') {
             state.status = 'hidden';
+            state.resumeTime = state.lastContentTime;
         }
 
         if (!state.elements) {
@@ -860,6 +881,12 @@ export default function (playerInstance) {
         listen(player, 'seeked', onContentMaybeReady);
         listen(player, 'canplay', onContentMaybeReady);
         listen(player, 'playing', onContentStart);
+        listen(player, 'seeking', () => {
+            // The player's own seek after an ad ends before the chapters are shown: this one is the viewer's
+            if (state.status === 'shown') {
+                state.resumeTime = null;
+            }
+        });
         listen(player, 'seeked', onContentStart);
         listen(player, 'timeupdate', evaluateCurrentChapter);
 

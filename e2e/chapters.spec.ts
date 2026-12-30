@@ -464,6 +464,39 @@ test.describe('chapters on the progress bar', () => {
         await expect(page.locator('.fluid_chapter_gap').first()).toHaveCSS('background-color', 'rgb(255, 0, 0)');
     });
 
+    test('publisher backgrounds on the track and played bars are kept, with the gaps cut into them', async ({ page }) => {
+        await page.route('**/chapters_e2e.html*', async (route) => {
+            const response = await route.fetch();
+            const body = (await response.text()).replace('</head>', `<style>
+                .fluid_controls_progress { background: rgb(0, 255, 102) !important; border-radius: 5px; }
+                .fluid_controls_currentprogress { background: linear-gradient(90deg, rgb(255, 255, 0), rgb(255, 0, 255)) !important; }
+            </style></head>`);
+            await route.fulfill({ response, body });
+        });
+        await openCase(page, 'file');
+        await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+
+        const styles = await page.evaluate(() => ['.fluid_controls_progress', '.fluid_controls_currentprogress'].map((selector) => {
+            const element = document.querySelector(selector)!;
+            const own = getComputedStyle(element);
+            const painted = getComputedStyle(element, '::before');
+            return {
+                own: [own.backgroundColor, own.backgroundImage],
+                colour: painted.backgroundColor,
+                image: painted.backgroundImage,
+                radius: painted.borderTopLeftRadius,
+                mask: painted.maskImage || painted.webkitMaskImage,
+            };
+        }));
+
+        // Nothing painted by the bars themselves, which would fill the gaps
+        expect(styles.map(style => style.own)).toEqual([['rgba(0, 0, 0, 0)', 'none'], ['rgba(0, 0, 0, 0)', 'none']]);
+        expect(styles[0].colour).toBe('rgb(0, 255, 102)');
+        expect(styles[0].radius).toBe('5px');
+        expect(styles[1].image).toContain('rgb(255, 0, 255)');
+        styles.forEach(style => expect(style.mask).toContain('linear-gradient'));
+    });
+
     for (const caseName of ['file', 'preroll']) {
         test(`a plain publisher rule sets the gap width, also without a colour (${caseName})`, async ({ page }) => {
             // Before the player's own styles, so the rule can't win by coming last
@@ -1122,6 +1155,51 @@ test.describe('chapters on the progress bar', () => {
             const events = await chapterEvents(page);
             expect(events.every((event: any) => !event.isAd && event.mediaSourceType === 'source')).toBe(true);
             expect(events[2].time).toBeGreaterThanOrEqual(30);
+        });
+
+        test('mid-roll just after a chapter start: the chapter is not reported again when the content resumes before it', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'midroll-15');
+            const video = page.locator('video');
+            await startPlayback(page);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+            await setVideoCurrentTime(video, 9);
+
+            await expect.poll(() => isPlayingAd(page), { timeout: 20000 }).toBe(true);
+            expect(await eventTitles(page)).toEqual(['Intro', 'Part one']);
+            await expect.poll(() => isPlayingAd(page), { timeout: 20000 }).toBe(false);
+
+            await expect.poll(() => getVideoCurrentTime(video), { timeout: 15000 }).toBeGreaterThan(16);
+            expect(await eventTitles(page)).toEqual(['Intro', 'Part one']);
+            await setVideoCurrentTime(video, 31);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part one', 'Part two']);
+        });
+
+        test('mid-roll just after a chapter start: a seek right after the ad is still reported', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'midroll-15');
+            const video = page.locator('video');
+            await startPlayback(page);
+            await setVideoCurrentTime(video, 9);
+            await expect.poll(() => isPlayingAd(page), { timeout: 20000 }).toBe(true);
+
+            // As soon as the chapters are back, while the content is still before the chapter start
+            const resumedAt = await page.evaluate(() => new Promise<number>((resolve) => {
+                const element = document.querySelector('video') as HTMLVideoElement;
+                const check = () => {
+                    if (!document.querySelector('.fluid_chapters_on')) {
+                        requestAnimationFrame(check);
+                        return;
+                    }
+                    const time = element.currentTime;
+                    element.pause();
+                    element.currentTime = 5;
+                    resolve(time);
+                };
+                check();
+            }));
+            expect(resumedAt).toBeLessThan(14.5);
+            await expect.poll(async () => (await eventTitles(page)).slice(-2)).toEqual(['Part one', 'Intro']);
         });
 
         test('after a mid-roll, chapters wait until the reloaded content is ready', async ({ page }) => {

@@ -186,6 +186,8 @@
         'preroll-routed': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vast_preroll_routed.xml' }] },
         'preroll-empty': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_no_ad.xml' }] },
         'midroll-22': { chapters: { file: FILE }, adList: [{ roll: 'midRoll', vastTag: AD, timer: 22 }] },
+        // The ad starts just after "Part one" does, and the content resumes at 0:14, before it
+        'midroll-15': { chapters: { list: [{ startTime: 0, title: 'Intro' }, { startTime: 14.5, title: 'Part one' }, CHAPTERS[2]] }, adList: [{ roll: 'midRoll', vastTag: AD, timer: 15 }] },
         'postroll': { chapters: { file: FILE }, adList: [{ roll: 'postRoll', vastTag: AD }] },
         'nonlinear': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_nonlinear_e2e.xml' }] },
         'vpaid-linear': { chapters: { file: FILE }, allowVPAID: true, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vpaid_lifecycle.xml' }] },

@@ -956,7 +956,7 @@ _:-ms-lang(x),
     }
 
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress {
-        background-color: transparent;
+        background: transparent !important;
     }
 
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress::before {
@@ -966,13 +966,15 @@ _:-ms-lang(x),
         right: 0;
         bottom: 0;
         left: 0;
-        background-color: rgba(255, 255, 255, 0.25);
+        border-radius: inherit;
+        background-color: var(--fluid-chapters-track, rgba(255, 255, 255, 0.25));
+        background-image: var(--fluid-chapters-track-image, none);
         -webkit-mask-image: var(--fluid-chapters-mask);
         mask-image: var(--fluid-chapters-mask);
     }
 
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress .fluid_controls_currentprogress {
-        background-color: transparent !important;
+        background: transparent !important;
     }
 
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress .fluid_controls_currentprogress::before {
@@ -982,7 +984,9 @@ _:-ms-lang(x),
         right: 0;
         bottom: 0;
         left: 0;
+        border-radius: inherit;
         background-color: var(--fluid-chapters-played, #ffffff);
+        background-image: var(--fluid-chapters-played-image, none);
         -webkit-mask-image: var(--fluid-chapters-mask);
         mask-image: var(--fluid-chapters-mask);
         -webkit-mask-size: 100cqw 100%;
