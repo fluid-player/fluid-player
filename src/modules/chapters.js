@@ -83,7 +83,8 @@ export function normalizeChapters(entries, duration) {
 
         if (endTime === undefined || endTime === null) {
             endTime = undefined;
-        } else if (!isFiniteNumber(endTime) || endTime <= startTime) {
+        } else if (typeof endTime !== 'number' || !(endTime > startTime)) {
+            // NaN too; Infinity is an end after the video's end, cut below
             return;
         }
 
@@ -219,6 +220,8 @@ export default function (playerInstance) {
         contentStarted: false,
         lastTouchTime: 0,
         showWhenContentReady: false,
+        // From hideChapters() to switchToMainVideo(): some ads load for a while before isCurrentlyPlayingAd is set
+        adBreak: false,
         elements: null,
         listeners: []
     };
@@ -485,10 +488,6 @@ export default function (playerInstance) {
 
         progressContainer.classList.remove('fluid_chapters_on');
         progressContainer.style.removeProperty('--fluid-chapters-mask');
-        ['played', 'track'].forEach((name) => {
-            progressContainer.style.removeProperty(`--fluid-chapters-${name}`);
-            progressContainer.style.removeProperty(`--fluid-chapters-${name}-image`);
-        });
         stopResizeObserver();
         state.drawnGaps = null;
         state.drawnWidth = null;
@@ -538,8 +537,8 @@ export default function (playerInstance) {
 
         state.status = 'hidden';
 
-        if (playerInstance.isCurrentlyPlayingAd) {
-            // Built during a linear ad: stays hidden until the content resumes
+        if (playerInstance.isCurrentlyPlayingAd || state.adBreak) {
+            // Built during a linear ad, or while it loads: stays hidden until the content resumes
             playerInstance.hideChapters();
         } else if (state.showWhenContentReady) {
             // Built just after an ad break while the content is still reloading: hidden until it's ready
@@ -575,9 +574,11 @@ export default function (playerInstance) {
         }
 
         // The content resumes slightly before the ad break: replaying those moments is not a chapter change. Any earlier
-        // time is the viewer's own seek, also one made while the content was reloading and the chapters were hidden
-        if (state.resumeTime !== null && player.currentTime < state.resumeTime &&
-            player.currentTime >= Math.floor(player.mainVideoCurrentTime || 0)) {
+        // time is the viewer's own seek, also one made while the content was reloading and the chapters were hidden.
+        // Without a mainVideoCurrentTime (e.g. a pre-roll without an ad) the content restarts at 0 instead of resuming
+        if (state.resumeTime !== null && player.mainVideoCurrentTime !== undefined &&
+            player.currentTime < state.resumeTime &&
+            player.currentTime >= Math.floor(player.mainVideoCurrentTime)) {
             return;
         }
 
@@ -597,11 +598,6 @@ export default function (playerInstance) {
 
     /**
      * Shows the drawn chapters (after a linear ad, or when first drawn). Safe to call at any time.
-     *
-     * The track's and played bar's backgrounds are captured here from their computed styles (they may come from the
-     * publisher's CSS), because with chapters on they're painted by pseudo-elements. Code that changes the played bar's
-     * inline colour while chapters are shown must call this again (on master only ad code does, and chapters are
-     * hidden then).
      */
     playerInstance.showChapters = () => {
         if (state.status !== 'hidden' && state.status !== 'shown') {
@@ -613,16 +609,9 @@ export default function (playerInstance) {
             return;
         }
 
-        const { progressContainer, progressCurrent } = playerInstance.domRef.controls;
-        const progressTrack = progressCurrent.parentNode;
+        const { progressContainer } = playerInstance.domRef.controls;
 
         layoutGaps();
-        progressContainer.classList.remove('fluid_chapters_on');
-        [['played', progressCurrent], ['track', progressTrack]].forEach(([name, element]) => {
-            const { backgroundColor, backgroundImage } = getComputedStyle(element);
-            progressContainer.style.setProperty(`--fluid-chapters-${name}`, backgroundColor);
-            progressContainer.style.setProperty(`--fluid-chapters-${name}-image`, backgroundImage);
-        });
         // Before buildMask(): a hidden gap has no used width
         state.elements.holder.style.display = '';
         progressContainer.style.setProperty('--fluid-chapters-mask', buildMask());
@@ -646,6 +635,8 @@ export default function (playerInstance) {
      * still loading, draw() goes through here when they arrive.
      */
     playerInstance.showChaptersWhenContentReady = () => {
+        state.adBreak = false;
+
         if (state.status === 'loading' || state.status === 'waiting') {
             state.showWhenContentReady = !isContentReady();
             return;
@@ -677,10 +668,17 @@ export default function (playerInstance) {
      */
     playerInstance.hideChapters = () => {
         state.showWhenContentReady = false;
+        state.adBreak = true;
 
         if (state.status === 'shown') {
             state.status = 'hidden';
             state.resumeTime = state.lastContentTime;
+        }
+
+        // A still pointer on the bar: the content's hover time doesn't belong on the ad (it's back on the next move)
+        const hoverTime = playerInstance.domRef.wrapper.querySelector('.fluid_timeline_preview');
+        if (hoverTime && playerInstance.displayOptions.layoutControls.chapters) {
+            hoverTime.style.display = 'none';
         }
 
         if (!state.elements) {
@@ -890,7 +888,8 @@ export default function (playerInstance) {
             }
         });
         listen(player, 'seeked', onContentStart);
-        listen(player, 'timeupdate', evaluateCurrentChapter);
+        // Playing: the content may have started before the player was created, without a 'playing' event since
+        listen(player, 'timeupdate', () => player.paused ? evaluateCurrentChapter() : onContentStart());
 
         listen(progressContainer, 'mousemove', onMouseMove);
         listen(progressContainer, 'mouseleave', onMouseLeave);

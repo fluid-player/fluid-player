@@ -1941,10 +1941,14 @@ const fluidPlayerClass = function () {
                 hoverTimeItem.style.left = Math.max(0, Math.min(hoverQ, maxLeft)) + 'px';
             }, false);
 
-        // Hide timeline preview when the pointer leaves the bar. Not mouseout: it also fires when a part of the bar (the
-        // played bar or its handle) moves under a still pointer, e.g. after a click
+        // Hide timeline preview on mouseout. With chapters, only when the pointer leaves the bar, like the chapter title:
+        // mouseout also fires when the played bar or its handle moves under a still pointer, e.g. after a click
+        const hasChapters = !!self.displayOptions.layoutControls.chapters;
+        if (hasChapters) {
+            previewContainer.style.pointerEvents = 'none'; // it's inside the bar: moving onto it is leaving
+        }
         self.domRef.wrapper.querySelector('.fluid_controls_progress_container')
-            .addEventListener('mouseleave', () => {
+            .addEventListener(hasChapters ? 'mouseleave' : 'mouseout', () => {
                 const hoverTimeItem = self.domRef.wrapper.querySelector('.fluid_timeline_preview');
                 hoverTimeItem.style.display = 'none';
             }, false);

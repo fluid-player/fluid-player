@@ -385,7 +385,6 @@ test.describe('chapters on the progress bar', () => {
                 bufferedMask: maskOf(getComputedStyle(buffered)),
                 playedElementMask: maskOf(getComputedStyle(played)),
                 knobMask: maskOf(getComputedStyle(knob)),
-                playedVariable: bar.style.getPropertyValue('--fluid-chapters-played'),
                 gapColours: Array.from(bar.querySelectorAll('.fluid_chapter_gap'))
                     .map(gap => getComputedStyle(gap).backgroundColor),
             };
@@ -403,7 +402,6 @@ test.describe('chapters on the progress bar', () => {
         expect(styles.knobMask).toBe('none');
 
         // primaryColor '#e91e63' is kept on the played bar
-        expect(styles.playedVariable).toBe('rgb(233, 30, 99)');
         expect(styles.playedBeforeColor).toBe('rgb(233, 30, 99)');
 
         // Never the ad marker yellow
@@ -481,7 +479,7 @@ test.describe('chapters on the progress bar', () => {
             const own = getComputedStyle(element);
             const painted = getComputedStyle(element, '::before');
             return {
-                own: [own.backgroundColor, own.backgroundImage],
+                ownClip: own.backgroundClip || own.webkitBackgroundClip,
                 colour: painted.backgroundColor,
                 image: painted.backgroundImage,
                 radius: painted.borderTopLeftRadius,
@@ -490,11 +488,77 @@ test.describe('chapters on the progress bar', () => {
         }));
 
         // Nothing painted by the bars themselves, which would fill the gaps
-        expect(styles.map(style => style.own)).toEqual([['rgba(0, 0, 0, 0)', 'none'], ['rgba(0, 0, 0, 0)', 'none']]);
+        expect(styles.map(style => style.ownClip)).toEqual(['text', 'text']);
         expect(styles[0].colour).toBe('rgb(0, 255, 102)');
         expect(styles[0].radius).toBe('5px');
         expect(styles[1].image).toContain('rgb(255, 0, 255)');
         styles.forEach(style => expect(style.mask).toContain('linear-gradient'));
+    });
+
+    test('a publisher ::before on the bars does not resize the painted bars', async ({ page }) => {
+        await openCase(page, 'file');
+        await setVideoCurrentTime(page.locator('video'), 40);
+        // The played bar follows on a timeupdate
+        await expect.poll(async () => (await page.locator('.fluid_controls_currentprogress').boundingBox())?.width).toBeGreaterThan(100);
+        await page.addStyleTag({ content: `
+            .fluid_controls_progress::before, .fluid_controls_currentprogress::before {
+                content: ''; position: absolute; top: -4px; width: 4px; height: 12px; margin: 2px; opacity: 0.1; background: red;
+            }
+        ` });
+
+        const sizes = await page.evaluate(() => ['.fluid_controls_progress', '.fluid_controls_currentprogress'].map((selector) => {
+            const element = document.querySelector(selector) as HTMLElement;
+            const { width, height, opacity } = getComputedStyle(element, '::before');
+            return { painted: [parseFloat(width), parseFloat(height)], bar: [element.clientWidth, element.clientHeight], opacity };
+        }));
+        for (const { painted, bar, opacity } of sizes) {
+            expect(bar[0]).toBeGreaterThan(100);
+            expect(Math.abs(painted[0] - bar[0])).toBeLessThanOrEqual(1);
+            expect(Math.abs(painted[1] - bar[1])).toBeLessThanOrEqual(1);
+            expect(opacity).toBe('1');
+        }
+    });
+
+    test('a publisher hover colour on the played bar works, and the gaps stay see-through', async ({ page }) => {
+        await openCase(page, 'file');
+        await setVideoCurrentTime(page.locator('video'), 40);
+        // The played bar follows on a timeupdate
+        await expect.poll(async () => (await page.locator('.fluid_controls_currentprogress').boundingBox())?.width).toBeGreaterThan(100);
+        await page.addStyleTag({ content: `
+            .fluid_controls_currentprogress { background-color: rgb(255, 0, 0) !important; }
+            .fluid_controls_progress_container:hover .fluid_controls_currentprogress { background-color: rgb(0, 255, 0) !important; }
+        ` });
+
+        // Colours on screen in the middle of the bar's height: inside "Intro", and in the gap at 15 s
+        const pixels = async () => {
+            const box = await barBox(page);
+            const track = (await page.locator('.fluid_controls_progress').boundingBox())!;
+            const clip = { x: Math.floor(box.x), y: Math.floor(track.y + track.height / 2), width: Math.ceil(box.width), height: 1 };
+            const image = (await page.screenshot({ clip })).toString('base64');
+            return page.evaluate(async ([data, width, bar, gap]) => {
+                const picture = new Image();
+                picture.src = `data:image/png;base64,${data}`;
+                await picture.decode();
+                const canvas = document.createElement('canvas');
+                canvas.width = picture.width;
+                canvas.height = 1;
+                const context = canvas.getContext('2d')!;
+                context.drawImage(picture, 0, 0);
+                const scale = picture.width / width; // screenshots are in device pixels
+                const at = (x: number) => Array.from(context.getImageData(Math.floor(x * scale), 0, 1, 1).data.slice(0, 3));
+                return { bar: at(bar), gap: at(gap) };
+            }, [image, clip.width, box.x - clip.x + box.width * 7 / DURATION, box.x - clip.x + box.width * 15 / DURATION] as const);
+        };
+
+        await page.mouse.move(0, 0);
+        const idle = await pixels();
+        expect(idle.bar).toEqual([255, 0, 0]);
+        expect(idle.gap[0]).toBeLessThan(200);
+
+        await hoverAt(page, 50);
+        const hovered = await pixels();
+        expect(hovered.bar).toEqual([0, 255, 0]);
+        expect(hovered.gap[1]).toBeLessThan(200);
     });
 
     for (const caseName of ['file', 'preroll']) {
@@ -592,6 +656,50 @@ test.describe('chapters on the progress bar', () => {
         await page.mouse.move(box.x + box.width * 22.5 / DURATION + 5, timeBox.y + 5);
         await expect(timeTooltip).toBeHidden();
         await expect(title(page)).toBeHidden();
+    });
+
+    test('without chapters, a click on the bar hides the hover time, as before', async ({ page }) => {
+        await openCase(page, 'none', false);
+        const timeTooltip = page.locator('.fluid_timeline_preview');
+
+        await hoverAt(page, 22.5);
+        await expect(timeTooltip).toBeVisible();
+        await clickBarAt(page, 22.5);
+        await expect(timeTooltip).toBeHidden();
+    });
+
+    test('an Infinity end is cut at the end of the video', async ({ page }) => {
+        await openCase(page, 'endless');
+
+        expect(await getChapters(page)).toEqual([
+            { index: 0, title: 'Intro', startTime: 0, endTime: 15 },
+            { index: 1, title: 'Part one', startTime: 15, endTime: 60 },
+        ]);
+    });
+
+    test('a video already playing when the player is created reports its chapters', async ({ page }) => {
+        await openCase(page, 'none', false);
+        await page.evaluate(async () => {
+            const w = window as any;
+            const video = document.createElement('video');
+            video.id = 'already-playing';
+            video.muted = true;
+            video.innerHTML = '<source src="/static/media/content_60s.mp4" type="video/mp4">';
+            document.body.appendChild(video);
+            await video.play();
+            await new Promise<void>((resolve) => {
+                const check = () => video.currentTime > 0.3 ? resolve() : setTimeout(check, 20);
+                check();
+            });
+
+            w.titles = [];
+            w.fluidPlayer('already-playing', { layoutControls: { chapters: { list: [
+                { startTime: 0, endTime: 3, title: 'Intro' },
+                { startTime: 3, title: 'Part one' },
+            ] } } }).on('chapterChange', (event: CustomEvent) => w.titles.push(event.detail.chapter.title));
+        });
+
+        await expect.poll(() => page.evaluate(() => (window as any).titles)).toEqual(['Intro', 'Part one']);
     });
 
     test('the title shares the hover time left edge, and stays inside the bar at both ends', async ({ page }) => {
@@ -1247,6 +1355,67 @@ test.describe('chapters on the progress bar', () => {
 
             await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part one', 'Intro']);
             expect((await getCurrentChapter(page)).title).toBe('Intro');
+        });
+
+        test('a seek before a pre-roll without an ad: the content restarts at 0 and its chapters are reported', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'preroll-empty');
+            const video = page.locator('video');
+            await clickBarAt(page, 35);
+            await expect.poll(() => eventTitles(page)).toEqual(['Part two']);
+
+            await startPlayback(page);
+            await expect.poll(() => eventTitles(page), { timeout: 15000 }).toEqual(['Part two', 'Intro']);
+            expect(await getVideoCurrentTime(video)).toBeLessThan(15);
+        });
+
+        test('a chapters file arriving while a VPAID mid-roll is still loading stays hidden during the ad', async ({ page }) => {
+            test.slow();
+            let releaseFile: () => void = () => undefined;
+            const fileHeld = new Promise<void>(resolve => { releaseFile = resolve; });
+            await page.route('**/static/e2e/chapters.vtt', async (route) => {
+                await fileHeld;
+                await route.continue().catch(() => undefined);
+            });
+            let releaseAd: () => void = () => undefined;
+            const adHeld = new Promise<void>(resolve => { releaseAd = resolve; });
+            await page.route('**/vpaid_lifecycle_ad.js', async (route) => {
+                await adHeld;
+                await route.continue().catch(() => undefined);
+            });
+
+            await openCase(page, 'vpaid-midroll', false);
+            await startPlayback(page);
+            await page.waitForFunction(() => (window as any).fluidPlayerDebug[0].internals.vastOptions, undefined, { timeout: 10000 });
+            releaseFile();
+            await expect.poll(async () => (await getChapters(page)).length).toBe(4);
+            expect(await isPlayingAd(page)).toBe(false);
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+
+            releaseAd();
+            await expect.poll(() => isPlayingAd(page), { timeout: 10000 }).toBe(true);
+            await expect(page.locator(BAR)).not.toHaveClass(/fluid_chapters_on/);
+
+            // Back with the content
+            await expect.poll(() => isPlayingAd(page), { timeout: 20000 }).toBe(false);
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+        });
+
+        test('a mid-roll starting under a still pointer hides the title and the hover time', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'midroll-22');
+            const timeTooltip = page.locator('.fluid_timeline_preview');
+            await startPlayback(page);
+            await setVideoCurrentTime(page.locator('video'), 17);
+
+            // Over the played part
+            await hoverAt(page, 10);
+            await expect(title(page)).toBeVisible();
+            await expect(timeTooltip).toBeVisible();
+
+            await expect.poll(() => isPlayingAd(page), { timeout: 20000 }).toBe(true);
+            await expect(title(page)).toBeHidden();
+            await expect(timeTooltip).toBeHidden();
         });
 
         test('after a mid-roll, chapters wait until the reloaded content is ready', async ({ page }) => {

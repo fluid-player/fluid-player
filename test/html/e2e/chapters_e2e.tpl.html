@@ -19,7 +19,7 @@
     Data: <a href="?case=none">none</a> | <a href="?case=file">file</a> | <a href="?case=list">list</a> | <a href="?case=both">both</a> |
     <a href="?case=color">color</a> | <a href="?case=no-end">no-end</a> |
     <a href="?case=out-of-order">out-of-order</a> | <a href="?case=invalid">invalid</a> |
-    <a href="?case=clamp">clamp</a> | <a href="?case=negative">negative</a> |
+    <a href="?case=clamp">clamp</a> | <a href="?case=endless">endless</a> | <a href="?case=negative">negative</a> |
     <a href="?case=overlap-a">overlap-a</a> | <a href="?case=overlap-b">overlap-b</a> |
     <a href="?case=overlap-c">overlap-c</a> | <a href="?case=overlap-d">overlap-d</a> |
     <a href="?case=starts-at-10">starts-at-10</a> | <a href="?case=html">html</a> |
@@ -45,7 +45,7 @@
     <a href="?case=preroll-routed">preroll-routed</a> (the spec answers the VAST request) |
     <a href="?case=preroll-empty">preroll-empty</a> | <a href="?case=midroll-22">midroll-22</a> |
     <a href="?case=postroll">postroll</a> | <a href="?case=nonlinear">nonlinear</a> | <a href="?case=vr">vr</a> |
-    <a href="?case=vpaid-linear">vpaid-linear</a> | <a href="?case=vpaid-nonlinear">vpaid-nonlinear</a>
+    <a href="?case=vpaid-linear">vpaid-linear</a> | <a href="?case=vpaid-midroll">vpaid-midroll</a> | <a href="?case=vpaid-nonlinear">vpaid-nonlinear</a>
 </p>
 
 <video id="fluid-player-e2e-case">
@@ -107,6 +107,7 @@
                 ])
             }
         },
+        'endless': { chapters: { list: [CHAPTERS[0], { startTime: 15, endTime: Infinity, title: 'Part one' }] } },
         'clamp': {
             chapters: {
                 list: [
@@ -191,6 +192,7 @@
         'postroll': { chapters: { file: FILE }, adList: [{ roll: 'postRoll', vastTag: AD }] },
         'nonlinear': { chapters: { file: FILE }, adList: [{ roll: 'preRoll', vastTag: '/static/vast_nonlinear_e2e.xml' }] },
         'vpaid-linear': { chapters: { file: FILE }, allowVPAID: true, adList: [{ roll: 'preRoll', vastTag: '/static/e2e/vpaid_lifecycle.xml' }] },
+        'vpaid-midroll': { chapters: { file: FILE }, allowVPAID: true, adList: [{ roll: 'midRoll', vastTag: '/static/e2e/vpaid_lifecycle.xml', timer: 2 }] },
         // A non-linear VPAID ad that can switch itself to linear and play a 5 s video in the player
         'vpaid-nonlinear': {
             chapters: { file: FILE },

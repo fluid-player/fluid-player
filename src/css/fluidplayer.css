@@ -386,7 +386,6 @@
 
 .fluid_timeline_preview {
     bottom: 11px;
-    pointer-events: none;
     color: #ffffff;
     font-size: 13px;
     line-height: 18px;
@@ -947,9 +946,11 @@ _:-ms-lang(x),
 }
 
 /*
- * The gaps are cut into the track, played and buffered bars with a mask. The track and played colours are painted by
- * ::before pseudo-elements, so the knob (a child of the played bar) is never masked. 100cqw is the progress bar's
- * width, so the played and buffered masks line up with the track whatever their own width.
+ * The gaps are cut into the track, played and buffered bars with a mask. The track and played backgrounds are painted by
+ * ::before pseudo-elements, so the knob (a child of the played bar) is never masked. They inherit the bars' backgrounds,
+ * so publisher CSS (also :hover) keeps working; the bars have no text, so clipped to it they paint nothing themselves.
+ * all: unset keeps a publisher's own ::before rules (e.g. a width) from resizing the painted bars.
+ * 100cqw is the progress bar's width, so the played and buffered masks line up with the track whatever their own width.
  */
 @supports (container-type: inline-size) and ((mask-image: none) or (-webkit-mask-image: none)) {
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on {
@@ -957,10 +958,12 @@ _:-ms-lang(x),
     }
 
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress {
-        background: transparent !important;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
     }
 
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress::before {
+        all: unset;
         content: '';
         position: absolute;
         top: 0;
@@ -968,17 +971,20 @@ _:-ms-lang(x),
         bottom: 0;
         left: 0;
         border-radius: inherit;
-        background-color: var(--fluid-chapters-track, rgba(255, 255, 255, 0.25));
-        background-image: var(--fluid-chapters-track-image, none);
+        background: inherit;
+        -webkit-background-clip: border-box;
+        background-clip: border-box;
         -webkit-mask-image: var(--fluid-chapters-mask);
         mask-image: var(--fluid-chapters-mask);
     }
 
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress .fluid_controls_currentprogress {
-        background: transparent !important;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
     }
 
     .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container.fluid_chapters_on .fluid_controls_progress .fluid_controls_currentprogress::before {
+        all: unset;
         content: '';
         position: absolute;
         top: 0;
@@ -986,8 +992,9 @@ _:-ms-lang(x),
         bottom: 0;
         left: 0;
         border-radius: inherit;
-        background-color: var(--fluid-chapters-played, #ffffff);
-        background-image: var(--fluid-chapters-played-image, none);
+        background: inherit;
+        -webkit-background-clip: border-box;
+        background-clip: border-box;
         -webkit-mask-image: var(--fluid-chapters-mask);
         mask-image: var(--fluid-chapters-mask);
         -webkit-mask-size: 100cqw 100%;
