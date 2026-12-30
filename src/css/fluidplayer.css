@@ -386,6 +386,7 @@
 
 .fluid_timeline_preview {
     bottom: 11px;
+    pointer-events: none;
     color: #ffffff;
     font-size: 13px;
     line-height: 18px;

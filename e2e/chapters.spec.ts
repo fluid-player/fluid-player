@@ -574,6 +574,26 @@ test.describe('chapters on the progress bar', () => {
         await expect(title(page)).toBeHidden();
     });
 
+    test('after a click on the bar the hover time stays with the title, and both hide when the pointer leaves', async ({ page }) => {
+        await openCase(page, 'file');
+        const timeTooltip = page.locator('.fluid_timeline_preview');
+
+        const box = await hoverAt(page, 22.5);
+        await expect(timeTooltip).toBeVisible();
+        // The seek moves the played bar and its handle under the still pointer
+        await clickBarAt(page, 22.5);
+        await expect.poll(() => getVideoCurrentTime(page.locator('video'))).toBeGreaterThan(22);
+        await page.waitForTimeout(500);
+        await expect(title(page)).toBeVisible();
+        await expect(timeTooltip).toBeVisible();
+
+        // Up, off the bar and onto where the hover time was
+        const timeBox = (await timeTooltip.boundingBox())!;
+        await page.mouse.move(box.x + box.width * 22.5 / DURATION + 5, timeBox.y + 5);
+        await expect(timeTooltip).toBeHidden();
+        await expect(title(page)).toBeHidden();
+    });
+
     test('the title shares the hover time left edge, and stays inside the bar at both ends', async ({ page }) => {
         await openCase(page, 'file');
         const timeTooltip = page.locator('.fluid_timeline_preview');
@@ -718,8 +738,7 @@ test.describe('chapters on the progress bar', () => {
             const box = await barBox(page);
             const timeTooltip = page.locator('.fluid_timeline_preview');
 
-            // A tap at 10 s, then a mousemove that leaves the hover time showing. The move is to 12 s: the tap's seek
-            // puts the bar's handle at 10 s, and one arriving under the pointer fires a mouseout that hides the time
+            // A tap at 10 s, then a mousemove that leaves the hover time showing
             await page.touchscreen.tap(box.x + box.width * 10 / DURATION, box.y + box.height / 2);
             await page.mouse.move(box.x + box.width * 12 / DURATION, box.y + box.height / 2);
             await expect(timeTooltip).toBeVisible();
@@ -1200,6 +1219,34 @@ test.describe('chapters on the progress bar', () => {
             }));
             expect(resumedAt).toBeLessThan(14.5);
             await expect.poll(async () => (await eventTitles(page)).slice(-2)).toEqual(['Part one', 'Intro']);
+        });
+
+        test('after a mid-roll, a seek back while the content is still reloading is reported', async ({ page }) => {
+            test.slow();
+            await openCase(page, 'midroll-22');
+            const video = page.locator('video');
+            await startPlayback(page);
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro']);
+            await setVideoCurrentTime(video, 17);
+            await expect.poll(() => isPlayingAd(page), { timeout: 20000 }).toBe(true);
+
+            // Seek right after the player's own resume seek, before the content has any data
+            const chaptersShownAtSeek = await page.evaluate(() => new Promise<boolean>((resolve) => {
+                const element = document.querySelector('video') as HTMLVideoElement;
+                const onSeeking = () => {
+                    if (element.duration < 30) {
+                        return; // still the ad
+                    }
+                    element.removeEventListener('seeking', onSeeking);
+                    resolve(!!document.querySelector('.fluid_chapters_on'));
+                    element.currentTime = 5;
+                };
+                element.addEventListener('seeking', onSeeking);
+            }));
+            expect(chaptersShownAtSeek).toBe(false);
+
+            await expect.poll(() => eventTitles(page)).toEqual(['Intro', 'Part one', 'Intro']);
+            expect((await getCurrentChapter(page)).title).toBe('Intro');
         });
 
         test('after a mid-roll, chapters wait until the reloaded content is ready', async ({ page }) => {

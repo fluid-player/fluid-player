@@ -574,8 +574,10 @@ export default function (playerInstance) {
             return;
         }
 
-        // The content resumes slightly before the ad break: replaying those moments is not a chapter change
-        if (state.resumeTime !== null && player.currentTime < state.resumeTime) {
+        // The content resumes slightly before the ad break: replaying those moments is not a chapter change. Any earlier
+        // time is the viewer's own seek, also one made while the content was reloading and the chapters were hidden
+        if (state.resumeTime !== null && player.currentTime < state.resumeTime &&
+            player.currentTime >= Math.floor(player.mainVideoCurrentTime || 0)) {
             return;
         }
 
