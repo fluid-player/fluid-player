@@ -910,9 +910,13 @@ _:-ms-lang(x),
     position: absolute;
     top: 0;
     height: 100%;
-    width: 2px;
-    margin-left: -1px;
+    transform: translateX(-50%);
     pointer-events: none;
+}
+
+/* :where() has no specificity, so a plain .fluid_chapter_gap rule can also set the width. The mask follows it */
+:where(.fluid_chapter_gap) {
+    width: 2px;
 }
 
 .fluid_video_wrapper.fluid_player_layout_default .fluid_controls_container .fluid_controls_progress_container .fluid_chapter_title {

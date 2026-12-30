@@ -464,6 +464,29 @@ test.describe('chapters on the progress bar', () => {
         await expect(page.locator('.fluid_chapter_gap').first()).toHaveCSS('background-color', 'rgb(255, 0, 0)');
     });
 
+    for (const caseName of ['file', 'preroll']) {
+        test(`a plain publisher rule sets the gap width, also without a colour (${caseName})`, async ({ page }) => {
+            // Before the player's own styles, so the rule can't win by coming last
+            await page.route('**/chapters_e2e.html*', async (route) => {
+                const response = await route.fetch();
+                const body = (await response.text()).replace('<head>', '<head><style>.fluid_chapter_gap { width: 12px; }</style>');
+                await route.fulfill({ response, body });
+            });
+            await openCase(page, caseName);
+            if (caseName === 'preroll') {
+                await page.evaluate(() => (window as any).fluidPlayerDebug[0].instance.play());
+                await expect.poll(() => isPlayingAd(page)).toBe(true);
+                await expect.poll(() => isPlayingAd(page), { timeout: 15000 }).toBe(false);
+            }
+
+            await expect(page.locator(BAR)).toHaveClass(/fluid_chapters_on/);
+            await expect(page.locator('.fluid_chapter_gap').first()).toHaveCSS('width', '12px');
+            await expectGapsAt(page, [15, 30, 45]);
+            const mask = await page.locator(BAR).evaluate(bar => (bar as HTMLElement).style.getPropertyValue('--fluid-chapters-mask'));
+            expect(mask.match(/transparent calc\([\d.]+% - 6px\) calc\([\d.]+% \+ 6px\)/g)).toHaveLength(3);
+        });
+    }
+
     test('a list draws the same gaps and requests no file', async ({ page }) => {
         const { vttRequests } = await openCase(page, 'list');
 

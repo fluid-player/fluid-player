@@ -373,12 +373,15 @@ export default function (playerInstance) {
     const buildMask = () => {
         const stops = [];
         let previous = '0px';
+        // The cut is as wide as the gap elements, so a width set by the publisher's CSS also widens a transparent gap
+        const gapElement = state.elements.holder.firstChild;
+        const half = (gapElement && parseFloat(getComputedStyle(gapElement).width) || 0) / 2 + 'px';
 
         (state.drawnGaps || []).forEach((gap) => {
             const percent = (gap / state.duration * 100).toFixed(4) + '%';
-            stops.push(`#000 ${previous} calc(${percent} - 1px)`);
-            stops.push(`transparent calc(${percent} - 1px) calc(${percent} + 1px)`);
-            previous = `calc(${percent} + 1px)`;
+            stops.push(`#000 ${previous} calc(${percent} - ${half})`);
+            stops.push(`transparent calc(${percent} - ${half}) calc(${percent} + ${half})`);
+            previous = `calc(${percent} + ${half})`;
         });
 
         stops.push(`#000 ${previous} 100%`);
@@ -598,8 +601,9 @@ export default function (playerInstance) {
         layoutGaps();
         progressContainer.classList.remove('fluid_chapters_on');
         progressContainer.style.setProperty('--fluid-chapters-played', getComputedStyle(progressCurrent).backgroundColor);
-        progressContainer.style.setProperty('--fluid-chapters-mask', buildMask());
+        // Before buildMask(): a hidden gap has no used width
         state.elements.holder.style.display = '';
+        progressContainer.style.setProperty('--fluid-chapters-mask', buildMask());
         progressContainer.classList.add('fluid_chapters_on');
 
         state.status = 'shown';
