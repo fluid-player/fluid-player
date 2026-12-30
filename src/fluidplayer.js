@@ -1173,6 +1173,16 @@ const fluidPlayerClass = function () {
         const fullscreenButton = videoPlayerTag.parentNode.getElementsByClassName('fluid_control_fullscreen');
         const menuOptionFullscreen = fullscreenTag.querySelector('.context_option_fullscreen');
         const previousDisplayMode = self.getPreviousDisplayMode();
+
+        // Opened by rotating the device, so the browser is not in fullscreen
+        if (fullscreenTag.classList.contains('pseudo_fullscreen')) {
+            self.togglePseudoFullscreen(false);
+            if (!toAnotherDisplayTarget) {
+                self.trackPlayerSizeChanged(previousDisplayMode);
+            }
+            return;
+        }
+
         self.resetDisplayMode(displayModes.FULLSCREEN);
 
         let functionNameToExecute;
@@ -2041,23 +2051,8 @@ const fluidPlayerClass = function () {
             self.domRef.player.addEventListener('dblclick', self.fullscreenToggle);
         }
 
-        if (self.getMobileOs().userOs === 'iOS') {
-            let orientationListenerAdded = false;
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        self.domRef.player.inView = true;
-                        if (self.displayOptions.layoutControls.autoRotateFullScreen && self.isTouchDevice() && !orientationListenerAdded) {
-                            window.matchMedia("(orientation: landscape)").addEventListener('change', self.handleOrientationChange);
-                            orientationListenerAdded = true;
-                        }
-                    } else {
-                        self.domRef.player.inView = false;
-                    }
-                });
-            });
-
-            observer.observe(self.domRef.player);
+        if (self.displayOptions.layoutControls.autoRotateFullScreen) {
+            self.initAutoRotateFullscreen();
         }
 
         self.initHtmlOnPauseBlock();
@@ -2096,45 +2091,70 @@ const fluidPlayerClass = function () {
         self.domRef.controls.skipForward.addEventListener('click', self.skipRelative.bind(this, self.timeSkipOffsetAmount));
     };
 
-    // Function to handle fullscreen toggle based on orientation
-    self.handleOrientationChange = () => {
-        const isLandscape = window.matchMedia("(orientation: landscape)").matches;
-        const videoPlayerTag = self.domRef.player;
-        const fullscreenTag = self.domRef.wrapper;
-        const requestFullscreenFunctionNames = self.checkFullscreenSupport();
-        const fullscreenButton = videoPlayerTag.parentNode.getElementsByClassName('fluid_control_fullscreen');
-        const menuOptionFullscreen = fullscreenTag.querySelector('.context_option_fullscreen');
-        let functionNameToExecute;
-        if (isLandscape && self.domRef.player.inView) {
-            if (requestFullscreenFunctionNames) {
-                if (requestFullscreenFunctionNames.goFullscreen === 'webkitEnterFullscreen') {
-                    functionNameToExecute = 'videoPlayerTag.' + requestFullscreenFunctionNames.goFullscreen + '();';
-                    self.fullscreenOn(fullscreenButton, menuOptionFullscreen);
-                    new Function('videoPlayerTag', functionNameToExecute)(videoPlayerTag);
-                } else {
-                    if (document[requestFullscreenFunctionNames.isFullscreen] === null) {
-                        functionNameToExecute = 'videoPlayerTag.' + requestFullscreenFunctionNames.goFullscreen + '();';
-                        self.fullscreenOn(fullscreenButton, menuOptionFullscreen);
-                    }
-                    new Function('videoPlayerTag', functionNameToExecute)(fullscreenTag);
-                }
-            } else {
-                fullscreenTag.className += ' pseudo_fullscreen';
-                self.fullscreenOn(fullscreenButton, menuOptionFullscreen);
+    self.initAutoRotateFullscreen = () => {
+        const isAndroid = self.getMobileOs().userOs === 'Android';
+        // iPadOS identifies itself as a Mac, but no Mac has a touchscreen
+        const isIPad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+
+        if (!isAndroid && !isIPad && self.getMobileOs().userOs !== 'iOS') {
+            return;
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+            self.domRef.player.inView = entries[entries.length - 1].isIntersecting;
+        });
+        observer.observe(self.domRef.player);
+
+        // Chrome only allows fullscreen without a tap from the change event of screen.orientation, not from matchMedia
+        const orientation = isAndroid ? screen.orientation : window.matchMedia('(orientation: landscape)');
+        const onChange = () => self.handleOrientationChange(
+            isAndroid ? orientation.type.startsWith('landscape') : orientation.matches,
+            !isAndroid
+        );
+        orientation.addEventListener('change', onChange);
+
+        self.destructors.push(() => {
+            observer.disconnect();
+            orientation.removeEventListener('change', onChange);
+        });
+    };
+
+    self.handleOrientationChange = (isLandscape, isIOS) => {
+        const video = self.domRef.player;
+        const isNative = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        const isPseudo = self.domRef.wrapper.classList.contains('pseudo_fullscreen');
+        const isVideoNative = !!video.webkitDisplayingFullscreen;
+
+        if (isLandscape === (isNative || isPseudo || isVideoNative) || (isLandscape && !video.inView)) {
+            return;
+        }
+
+        if (isVideoNative) {
+            video.webkitExitFullscreen();
+        } else if (isLandscape && isIOS) {
+            // Before the first play, Apple's player opens without a video and does not close again
+            if (!self.firstPlayLaunched) {
+                return;
+            }
+
+            // Safari needs a recent tap for fullscreen on an element, but not on a video that the viewer has started
+            try {
+                video.webkitEnterFullscreen();
+            } catch (e) {
+                self.togglePseudoFullscreen(true);
             }
         } else {
-            fullscreenTag.className = fullscreenTag.className.replace(/\bpseudo_fullscreen\b/g, '');
-            if (requestFullscreenFunctionNames) {
-                functionNameToExecute = 'document.' + requestFullscreenFunctionNames.exitFullscreen + '();';
-                self.fullscreenOff(fullscreenButton, menuOptionFullscreen);
-                new Function('videoPlayerTag', functionNameToExecute)(fullscreenTag);
-            }  else {
-                if (fullscreenTag.className.search(/\bpseudo_fullscreen\b/g) !== -1) {
-                    fullscreenTag.className = fullscreenTag.className.replace(/\bpseudo_fullscreen\b/g, '');
-                    self.fullscreenOff(fullscreenButton, menuOptionFullscreen);
-                }
-            }
+            // Rotating is not tracked as a change of the player size during an ad
+            self.fullscreenToggle(true);
         }
+    };
+
+    self.togglePseudoFullscreen = (isOn) => {
+        const button = self.domRef.wrapper.getElementsByClassName('fluid_control_fullscreen');
+        const menuOption = self.domRef.wrapper.querySelector('.context_option_fullscreen');
+
+        self.domRef.wrapper.classList.toggle('pseudo_fullscreen', isOn);
+        self[isOn ? 'fullscreenOn' : 'fullscreenOff'](button, menuOption);
         self.resizeVpaidAuto();
     };
 
