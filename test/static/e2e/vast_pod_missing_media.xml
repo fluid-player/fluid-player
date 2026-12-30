@@ -1,0 +1,68 @@
+<VAST version="4.0">
+    <Ad id="pod1" sequence="1">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>pod1</AdTitle>
+            <Impression><![CDATA[ /e2e-track/pod1/impression ]]></Impression>
+            <Creatives>
+                <Creative id="pod1">
+                    <Linear>
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="complete"><![CDATA[ /e2e-track/pod1/complete ]]></Tracking>
+                        </TrackingEvents>
+                        <MediaFiles>
+                            <MediaFile delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_pod_1of3.mp4 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+    <Ad id="pod2" sequence="2">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>pod2</AdTitle>
+            <Impression><![CDATA[ /e2e-track/pod2/impression ]]></Impression>
+            <Creatives>
+                <Creative id="pod2">
+                    <Linear>
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="complete"><![CDATA[ /e2e-track/pod2/complete ]]></Tracking>
+                        </TrackingEvents>
+                        <MediaFiles>
+                            <MediaFile delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/does_not_exist.mp4 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+    <Ad id="pod3" sequence="3">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>pod3</AdTitle>
+            <Impression><![CDATA[ /e2e-track/pod3/impression ]]></Impression>
+            <Creatives>
+                <Creative id="pod3">
+                    <Linear>
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="complete"><![CDATA[ /e2e-track/pod3/complete ]]></Tracking>
+                        </TrackingEvents>
+                        <MediaFiles>
+                            <MediaFile delivery="progressive" type="video/mp4" width="640" height="360">
+                                <![CDATA[ /static/media/ad_pod_3of3.mp4 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+</VAST>

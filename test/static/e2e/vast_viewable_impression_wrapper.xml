@@ -1,0 +1,18 @@
+<VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vast4.xsd" version="4.2">
+    <Ad id="1">
+        <Wrapper>
+            <AdSystem version="1">Test</AdSystem>
+            <VASTAdTagURI>
+                <![CDATA[ /static/e2e/vast_viewable_impression.xml ]]>
+            </VASTAdTagURI>
+            <Impression id="">
+                <![CDATA[ http://www.example.com/viewability/wrapper-impression ]]>
+            </Impression>
+            <ViewableImpression id="2">
+                <Viewable>
+                    <![CDATA[ http://www.example.com/viewability/wrapper-viewable ]]>
+                </Viewable>
+            </ViewableImpression>
+        </Wrapper>
+    </Ad>
+</VAST>

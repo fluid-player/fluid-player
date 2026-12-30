@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+          name="viewport">
+    <title>E2E ads with subtitles</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 800px;
+            height: 450px;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+    <track label="English" kind="metadata" srclang="en" src="/static/e2e/subtitles_every_4s_en.vtt" default>
+    <track label="Deutsch" kind="metadata" srclang="de" src="/static/e2e/subtitles_every_4s_de.vtt">
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?ads=[{"roll":"midRoll","timer":6,"vastTag":"<path>"}]
+    var params = new URLSearchParams(window.location.search);
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: {
+            subtitlesEnabled: true
+        },
+        vastOptions: {
+            adList: JSON.parse(params.get('ads') || '[]'),
+            allowVPAID: true
+        }
+    });
+</script>
+
+</body>
+</html>

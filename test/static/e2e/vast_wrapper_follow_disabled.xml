@@ -1,0 +1,14 @@
+<VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vast4.xsd" version="4.2">
+    <Ad id="wrapper">
+        <Wrapper followAdditionalWrappers="false">
+            <AdSystem>Wrapper</AdSystem>
+            <VASTAdTagURI><![CDATA[/static/e2e/vast_wrapper_chain_middle.xml]]></VASTAdTagURI>
+            <Impression><![CDATA[/e2e-track/wrapper/impression]]></Impression>
+            <Creatives>
+                <Creative>
+                    <Linear/>
+                </Creative>
+            </Creatives>
+        </Wrapper>
+    </Ad>
+</VAST>

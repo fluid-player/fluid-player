@@ -26,9 +26,34 @@ test.describe('suggested videos', () => {
         await expect(suggestedVideosGrid).not.toBeVisible();
         await skipAd(page);
 
-        // Keep the mouse off the tiles so no hover state ends up in the screenshot
-        await page.mouse.move(0, 0);
-        await expect(suggestedVideosGrid).toHaveScreenshot('baseline-sv-grid.png', { threshold: 0.1 });
+        // Check the tiles instead of a screenshot: the video behind the grid does not have the same colours on every machine
+        const videos = await (await page.request.get('/static/suggested_videos_example_v1.json')).json();
+        const tiles = suggestedVideosGrid.locator('.suggested_tile');
+        await expect(tiles).toHaveCount(12);
+
+        const columns = new Set<number>();
+        const rows = new Set<number>();
+
+        for (let i = 0; i < 12; i++) {
+            const tile = tiles.nth(i);
+            const thumbnail = tile.locator('.suggested_tile_image');
+
+            await expect(thumbnail).toBeVisible();
+            await expect(thumbnail).toHaveAttribute('src', videos[i].thumbnailUrl);
+            await expect(thumbnail).not.toHaveJSProperty('naturalWidth', 0); // 0 until the image is loaded, or when it is broken
+
+            // The title only shows on hover
+            await tile.hover();
+            await expect(tile.locator('.suggested_tile_overlay')).toHaveCSS('opacity', '1');
+            await expect(tile.locator('.suggested_tile_title')).toHaveText(videos[i].title);
+
+            const { x, y } = (await tile.boundingBox())!;
+            columns.add(Math.round(x));
+            rows.add(Math.round(y));
+        }
+
+        expect(columns.size).toBe(4);
+        expect(rows.size).toBe(3);
     });
 
 });

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E2E: ads with suggested videos</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style>
+        #fluid-player-e2e-case {
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Example: ?adList=[{"roll":"postRoll","vastTag":"<path>"}]
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        suggestedVideos: {
+            configUrl: '/static/e2e/suggested_videos_ads.json',
+        },
+        vastOptions: {
+            adList: JSON.parse(new URLSearchParams(location.search).get('adList')),
+        },
+    });
+</script>
+
+</body>
+</html>

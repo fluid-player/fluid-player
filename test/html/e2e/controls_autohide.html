@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Control bar auto-hide</title>
+    <%= htmlWebpackPlugin.tags.headTags %>
+    <style lang="css">
+        #fluid-player-e2e-case {
+            width: 640px;
+            height: 360px;
+        }
+    </style>
+</head>
+<body>
+
+<video id="fluid-player-e2e-case">
+    <source src="/static/media/content_60s.mp4" type="video/mp4"/>
+    <track label="English" kind="metadata" srclang="en" src="/static/subtitles/english.vtt" default>
+</video>
+
+<%= htmlWebpackPlugin.tags.bodyTags %>
+
+<script>
+    // Set the options from the URL, e.g. ?autoHide=false&animated=false
+    var params = new URLSearchParams(window.location.search);
+
+    var instance = fluidPlayer('fluid-player-e2e-case', {
+        layoutControls: {
+            title: 'Auto-hide title',
+            subtitlesEnabled: true,
+            controlBar: {
+                autoHide: params.get('autoHide') !== 'false',
+                autoHideTimeout: 2,
+                animated: params.get('animated') !== 'false'
+            },
+        }
+    });
+</script>
+
+</body>
+</html>

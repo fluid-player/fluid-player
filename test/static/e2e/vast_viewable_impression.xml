@@ -1,0 +1,40 @@
+<VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vast4.xsd" version="4.2">
+    <Ad id="1" adType="video">
+        <InLine>
+            <AdSystem version="1">Test</AdSystem>
+            <AdTitle>Vast Linear with ViewableImpression</AdTitle>
+            <Impression id="">
+                <![CDATA[ http://www.example.com/viewability/impression ]]>
+            </Impression>
+            <ViewableImpression id="1">
+                <Viewable>
+                    <![CDATA[ http://www.example.com/viewability/viewable ]]>
+                </Viewable>
+                <Viewable>
+                    <![CDATA[ http://www.example.com/viewability/viewable-second ]]>
+                </Viewable>
+                <NotViewable>
+                    <![CDATA[ http://www.example.com/viewability/not-viewable ]]>
+                </NotViewable>
+                <ViewUndetermined>
+                    <![CDATA[ http://www.example.com/viewability/view-undetermined ]]>
+                </ViewUndetermined>
+            </ViewableImpression>
+            <Creatives>
+                <Creative sequence="1" id="1">
+                    <Linear>
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="start">http://www.example.com/viewability/start</Tracking>
+                        </TrackingEvents>
+                        <MediaFiles>
+                            <MediaFile id="1" delivery="progressive" type="video/mp4" bitrate="100" width="640" height="360" scalable="1" maintainAspectRatio="1" codec="0">
+                                <![CDATA[ http://localhost:8080/static/media/ad_15s.mp4 ]]>
+                            </MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+</VAST>
