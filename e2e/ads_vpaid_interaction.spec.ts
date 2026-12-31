@@ -108,6 +108,19 @@ test.describe('VPAID linear ad viewer interaction', () => {
         expect(count(hits, 'clickTracking')).toBe(1);
     });
 
+    test('AdClickThru with playerHandles and an invalid URL should open the VAST ClickThrough and still track the click', async ({ page, context }) => {
+        const hits = await startAd(page);
+
+        await adButton(page, 'click-player-handles-invalid-url').click();
+        await expect.poll(() => hits).toContain('clickTracking');
+        await expect.poll(() => context.pages().at(-1)!.url()).toBe('http://www.example.com/landing');
+
+        expect(await getVpaidCalls(page)).toEqual(['startAd', 'pauseAd']);
+        expect(await videoState(page)).toEqual({ paused: true, duration: AD_DURATION });
+        expect(context.pages()).toHaveLength(2);
+        expect(count(hits, 'clickTracking')).toBe(1);
+    });
+
     test('AdClickThru without playerHandles should not open the URL the creative sends with it', async ({ page, context }) => {
         const hits = await startAd(page);
 
