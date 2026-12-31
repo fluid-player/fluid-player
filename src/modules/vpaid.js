@@ -387,6 +387,7 @@ export default function (playerInstance, options) {
         if (!playerInstance.vpaidAdUnit) {
             return;
         }
+        playerInstance.vpaidSkippedByViewer = true;
         playerInstance.vpaidAdUnit.skipAd();
         playerInstance.vpaidTimeoutTimerClear();
         playerInstance.onVpaidEnded();
@@ -587,7 +588,21 @@ export default function (playerInstance, options) {
             vpaidSlot.remove();
         }
 
-        playerInstance.checkForNextAd();
+        playerInstance.removeSkipButton();
+
+        try {
+            // Called here, so the skip is already tracked and vastVideoEndedCallback still has to come
+            if (playerInstance.vpaidSkippedByViewer) {
+                playerInstance.vpaidSkippedByViewer = false;
+                playerInstance.displayOptions.vastOptions.vastAdvanced.vastVideoSkippedCallback();
+            }
+        } finally {
+            // An error in the publisher's callback must not keep the viewer in the ad.
+            // The wrapper has no parent when the callback destroyed the player
+            if (playerInstance.domRef.wrapper.parentNode) {
+                playerInstance.checkForNextAd();
+            }
+        }
     };
 
     playerInstance.playMainVideoWhenVpaidFails = (errorCode) => {
