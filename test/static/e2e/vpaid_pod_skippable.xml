@@ -1,0 +1,58 @@
+<VAST version="4.0">
+    <Ad id="vpaid-pod1" sequence="1">
+        <InLine>
+            <AdSystem>E2E</AdSystem>
+            <AdTitle>VPAID pod ad 1</AdTitle>
+            <Impression><![CDATA[http://www.example.com/vpaid-pod1/impression]]></Impression>
+            <Error><![CDATA[http://www.example.com/vpaid-pod1/error]]></Error>
+            <Creatives>
+                <Creative sequence="1">
+                    <Linear skipoffset="00:00:01">
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="start"><![CDATA[http://www.example.com/vpaid-pod1/start]]></Tracking>
+                            <Tracking event="complete"><![CDATA[http://www.example.com/vpaid-pod1/complete]]></Tracking>
+                            <Tracking event="skip"><![CDATA[http://www.example.com/vpaid-pod1/skip]]></Tracking>
+                        </TrackingEvents>
+                        <AdParameters><![CDATA[{}]]></AdParameters>
+                        <VideoClicks>
+                            <ClickThrough><![CDATA[http://www.example.com/landing]]></ClickThrough>
+                            <ClickTracking><![CDATA[http://www.example.com/vpaid-pod1/clickTracking]]></ClickTracking>
+                        </VideoClicks>
+                        <MediaFiles>
+                            <MediaFile apiFramework="VPAID" type="application/javascript" delivery="progressive" width="640" height="360"><![CDATA[/static/e2e/vpaid_interaction_ad.js]]></MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+    <Ad id="vpaid-pod2" sequence="2">
+        <InLine>
+            <AdSystem>E2E</AdSystem>
+            <AdTitle>VPAID pod ad 2</AdTitle>
+            <Impression><![CDATA[http://www.example.com/vpaid-pod2/impression]]></Impression>
+            <Error><![CDATA[http://www.example.com/vpaid-pod2/error]]></Error>
+            <Creatives>
+                <Creative sequence="1">
+                    <Linear skipoffset="00:00:03">
+                        <Duration>00:00:00</Duration>
+                        <TrackingEvents>
+                            <Tracking event="start"><![CDATA[http://www.example.com/vpaid-pod2/start]]></Tracking>
+                            <Tracking event="complete"><![CDATA[http://www.example.com/vpaid-pod2/complete]]></Tracking>
+                            <Tracking event="skip"><![CDATA[http://www.example.com/vpaid-pod2/skip]]></Tracking>
+                        </TrackingEvents>
+                        <AdParameters><![CDATA[{}]]></AdParameters>
+                        <VideoClicks>
+                            <ClickThrough><![CDATA[http://www.example.com/landing]]></ClickThrough>
+                            <ClickTracking><![CDATA[http://www.example.com/vpaid-pod2/clickTracking]]></ClickTracking>
+                        </VideoClicks>
+                        <MediaFiles>
+                            <MediaFile apiFramework="VPAID" type="application/javascript" delivery="progressive" width="640" height="360"><![CDATA[/static/e2e/vpaid_interaction_ad.js]]></MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+        </InLine>
+    </Ad>
+</VAST>
