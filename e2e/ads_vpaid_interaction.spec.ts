@@ -93,6 +93,46 @@ test.describe('VPAID linear ad viewer interaction', () => {
         expect(count(hits, 'clickTracking')).toBe(1);
     });
 
+    test('AdClickThru with playerHandles and its own URL should open that URL instead of the VAST ClickThrough', async ({ page, context }) => {
+        const hits = await startAd(page);
+
+        const popupOpened = context.waitForEvent('page');
+        await adButton(page, 'click-player-handles-own-url').click();
+        const popup = await popupOpened;
+        await expect.poll(() => popup.url()).toBe('http://www.example.com/ad-landing');
+
+        await expect.poll(() => hits).toContain('clickTracking');
+        expect(await getVpaidCalls(page)).toEqual(['startAd', 'pauseAd']);
+        expect(await videoState(page)).toEqual({ paused: true, duration: AD_DURATION });
+        expect(context.pages()).toHaveLength(2);
+        expect(count(hits, 'clickTracking')).toBe(1);
+    });
+
+    test('AdClickThru with playerHandles and an invalid URL should open the VAST ClickThrough and still track the click', async ({ page, context }) => {
+        const hits = await startAd(page);
+
+        await adButton(page, 'click-player-handles-invalid-url').click();
+        await expect.poll(() => hits).toContain('clickTracking');
+        await expect.poll(() => context.pages().at(-1)!.url()).toBe('http://www.example.com/landing');
+
+        expect(await getVpaidCalls(page)).toEqual(['startAd', 'pauseAd']);
+        expect(await videoState(page)).toEqual({ paused: true, duration: AD_DURATION });
+        expect(context.pages()).toHaveLength(2);
+        expect(count(hits, 'clickTracking')).toBe(1);
+    });
+
+    test('AdClickThru without playerHandles should not open the URL the creative sends with it', async ({ page, context }) => {
+        const hits = await startAd(page);
+
+        await adButton(page, 'click-ad-handles-own-url').click();
+        await expect.poll(() => hits).toContain('clickTracking');
+        expect(await getVpaidCalls(page)).toEqual(['startAd', 'pauseAd']);
+
+        await page.waitForTimeout(500);
+        expect(context.pages()).toHaveLength(1);
+        expect(count(hits, 'clickTracking')).toBe(1);
+    });
+
     test('skip button should only skip after skipoffset, then call skipAd, track the skip and play the content', async ({ page }) => {
         const hits = await startAd(page);
         const skipButton = page.locator('.skip_button');
