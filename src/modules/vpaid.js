@@ -208,7 +208,7 @@ export default function (playerInstance, options) {
         // if playerHandles flag is set to true
         // then player need to open click thorough url in new window
         if (playerHandles) {
-            window.open(playerInstance.vastOptions.clickthroughUrl);
+            window.open(url || playerInstance.vastOptions.clickthroughUrl);
         }
 
         playerInstance.pauseVpaidAd();
