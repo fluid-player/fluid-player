@@ -50,12 +50,12 @@ test.describe('ads in VR', () => {
         expect(await isPaused(page)).toBe(false);
         expect(page.context().pages()).toHaveLength(1);
 
-        // The click isn't tracked at the moment, so that is not checked here
         const popup = page.waitForEvent('popup');
         await page.locator('.fluid_ad_cta').click();
         await expect(await popup).toHaveURL('http://www.example.com/landing');
         expect(await isPaused(page)).toBe(true);
         expect(requests.filter((name) => name === 'landing')).toHaveLength(1);
+        await expect.poll(() => requests.filter((name) => name === 'click-tracking')).toHaveLength(1);
     });
 
     test('360 preRoll: should be skippable outside VR mode', async ({ page }) => {
