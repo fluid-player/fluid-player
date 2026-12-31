@@ -1675,7 +1675,8 @@ export default function (playerInstance, options) {
             return playerInstance.createAndAppendCTAButton(
                 playerInstance.displayOptions.vastOptions.adCTAText,
                 landingPage,
-                playerInstance.vastOptions.clickthroughUrl
+                playerInstance.vastOptions.clickthroughUrl,
+                playerInstance.vastOptions.clicktracking
             );
         }
     };
@@ -1688,8 +1689,10 @@ export default function (playerInstance, options) {
      * @param {string} displayUrl
      *
      * @param {string} trackingUrl
+     *
+     * @param {Array<string>} clicktracking
      */
-    playerInstance.createAndAppendCTAButton = (adCTAText, displayUrl, trackingUrl) => {
+    playerInstance.createAndAppendCTAButton = (adCTAText, displayUrl, trackingUrl, clicktracking = []) => {
         const ctaButton = document.createElement('div');
         ctaButton.className = 'fluid_ad_cta';
 
@@ -1708,6 +1711,7 @@ export default function (playerInstance, options) {
             }
 
             const win = window.open(trackingUrl, '_blank');
+            playerInstance.callUris(clicktracking);
             win.focus();
             return true;
         }, false);

@@ -105,8 +105,8 @@ test.describe('linear ad click-through and CTA', () => {
         expect(urls.filter((url) => url.includes('click-tracking'))).toEqual([]);
     });
 
-    test('CTA button falls back to the adCTAText config and the ClickThrough URL when TitleCTA is not used', async ({ page, context }) => {
-        await recordExampleRequests(context);
+    test('CTA button falls back to the adCTAText config when TitleCTA is not used, and a click opens the ClickThrough URL and fires every ClickTracking URI once', async ({ page, context }) => {
+        const urls = await recordExampleRequests(context);
         await page.goto('/ads_click_cta_config.html');
         await startAd(page);
 
@@ -116,6 +116,8 @@ test.describe('linear ad click-through and CTA', () => {
         await expect(cta).not.toContainText('CTA Text Desktop');
         // Display URL comes from the Icon's IconClickThrough
         await expect(cta.locator('.add_icon_clickthrough')).toHaveText('https://www.example.com/IconClickThrough');
+        // Nothing is tracked as a click before the user clicks
+        expect(urls.filter((url) => url.includes('click-tracking'))).toEqual([]);
 
         const [popup] = await Promise.all([
             page.waitForEvent('popup'),
@@ -123,5 +125,8 @@ test.describe('linear ad click-through and CTA', () => {
         ]);
         await expect(popup).toHaveURL(CLICK_THROUGH_URL);
         await popup.close();
+
+        await expect.poll(() => urls.filter((url) => url.includes('click-tracking')).sort()).toEqual(CLICK_TRACKING_URLS);
+        await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
     });
 });
