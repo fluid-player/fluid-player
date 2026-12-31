@@ -44,6 +44,8 @@ var getVPAIDAd = function () {
             addButton('accept-invitation', 'AdUserAcceptInvitation');
             addButton('minimize', 'AdUserMinimize');
             addButton('close', 'AdUserClose');
+            addButton('click-player-handles-own-url', 'AdClickThru', ['http://www.example.com/ad-landing', '', true]);
+            addButton('click-ad-handles-own-url', 'AdClickThru', ['http://www.example.com/ad-landing', '', false]);
             env.videoSlot.addEventListener('ended', onEnded);
             env.videoSlot.src = '/static/media/ad_15s.mp4';
             setTimeout(function () { emit('AdLoaded'); }, 0);
