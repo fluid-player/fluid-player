@@ -1470,6 +1470,12 @@ export default function (playerInstance, options) {
             divSkipButton.innerHTML = playerInstance.displayOptions.vastOptions.skipButtonCaption.replace('[seconds]', playerInstance.vastOptions.skipoffset);
         }
 
+        divSkipButton.addEventListener('click', (e) => {
+            if (!divSkipButton.classList.contains('skip_button_disabled')) {
+                playerInstance.onSkipButtonClick(e, divSkipButton);
+            }
+        });
+
         playerInstance.domRef.wrapper.appendChild(divSkipButton);
 
         if (playerInstance.vastOptions.skipoffset === 0) {
@@ -1744,16 +1750,12 @@ export default function (playerInstance, options) {
             return;
         }
 
-        // TODO: refactored, but this is still terrible - remove all this and just make the button clickable...
         const skipLink = document.createElement('a');
         skipLink.href = '#';
         skipLink.className = 'js-skipHref';
         skipLink.innerHTML = playerInstance.displayOptions.vastOptions.skipButtonClickCaption;
-        skipLink.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            playerInstance.pressSkipButton();
-        };
+        // The button handles clicks too, but a page can stop the click of the link from getting there
+        skipLink.onclick = (e) => playerInstance.onSkipButtonClick(e, btn);
 
         btn.innerHTML = '';
         btn.appendChild(skipLink);
@@ -1762,6 +1764,17 @@ export default function (playerInstance, options) {
         btn.className = btn.className.replace(/\bskip_button_disabled\b/, '');
 
         playerInstance.domRef.player.removeEventListener('timeupdate', playerInstance.decreaseSkipOffset);
+    };
+
+    playerInstance.onSkipButtonClick = (e, btn) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        // A used button is already removed: don't skip again when the page passes the click on to the link inside
+        if (btn.parentElement) {
+            playerInstance.lastSkipClick = { time: Date.now(), x: e.clientX, y: e.clientY };
+            playerInstance.pressSkipButton();
+        }
     };
 
     playerInstance.pressSkipButton = () => {
@@ -1820,7 +1833,14 @@ export default function (playerInstance, options) {
         const clickthroughLayer = playerInstance.domRef.wrapper.querySelector('.vast_clickthrough_layer');
         const isIos9orLower = (playerInstance.mobileInfo.device === 'iPhone') && (playerInstance.mobileInfo.userOsMajor !== false) && (playerInstance.mobileInfo.userOsMajor <= 9);
 
-        clickthroughLayer.onclick = () => {
+        clickthroughLayer.onclick = (e) => {
+            // The second click of a double click on the skip button can land on the next ad
+            const skipClick = playerInstance.lastSkipClick;
+            if (skipClick && Date.now() - skipClick.time < 500
+                && Math.abs(e.clientX - skipClick.x) < 20 && Math.abs(e.clientY - skipClick.y) < 20) {
+                return;
+            }
+
             if (playerInstance.domRef.player.paused) {
                 //On Mobile Safari on iPhones with iOS 9 or lower open the clickthrough only once
                 if (isIos9orLower && !playerInstance.suppressClickthrough) {
