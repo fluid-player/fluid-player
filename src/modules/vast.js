@@ -139,8 +139,18 @@ export default function (playerInstance, options) {
         return result;
     };
 
-    playerInstance.getTrackingFromCreative = (linear) => {
-        const trackingEvents = linear.getElementsByTagName('TrackingEvents');
+    playerInstance.getTrackingFromCreative = (creative, adType) => {
+        let trackingEvents = Array.from(creative.getElementsByTagName('TrackingEvents'));
+
+        if (creative.getElementsByTagName('CompanionAds').length) {
+            // Companions aren't shown, so only the events of the ad that plays are tracked
+            trackingEvents = trackingEvents.filter(element => !element.closest('CompanionAds'));
+            const linearEvents = trackingEvents.filter(element => element.closest('Linear'));
+
+            if (adType === 'linear' && linearEvents.length) {
+                trackingEvents = linearEvents;
+            }
+        }
 
         if (trackingEvents.length) {//There should be no more than one node
             return trackingEvents[0].getElementsByTagName('Tracking');
@@ -325,7 +335,7 @@ export default function (playerInstance, options) {
     };
 
     playerInstance.registerTrackingEvents = (creative, tmpOptions) => {
-        const trackingEvents = playerInstance.getTrackingFromCreative(creative);
+        const trackingEvents = playerInstance.getTrackingFromCreative(creative, tmpOptions.adType);
         let eventType = '';
         let oneEventOffset = 0;
 
