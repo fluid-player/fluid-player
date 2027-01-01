@@ -122,6 +122,77 @@ test.describe('VAST document variations', () => {
         });
     }
 
+    const TRACKED_COMPANION = COMPANION.replace('</Companion>', `
+        <TrackingEvents><Tracking event="creativeView">${TRACKER}/companion-view</Tracking></TrackingEvents></Companion>`);
+    const LINEAR_EVENTS = ['creativeView', 'start', 'firstQuartile', 'midpoint', 'thirdQuartile', 'complete'];
+    const TRACKED_LINEAR = `<Creative><Linear><Duration>00:00:05</Duration>
+        <TrackingEvents>
+            ${LINEAR_EVENTS.map((event) => `<Tracking event="${event}">${TRACKER}/${event}</Tracking>`).join('')}
+            <Tracking event="progress" offset="00:00:02">${TRACKER}/progress</Tracking>
+        </TrackingEvents>${MEDIA_FILES}</Linear></Creative>`;
+
+    const TRACKED_OVERLAY = `<Creative><NonLinearAds>
+        <TrackingEvents>
+            <Tracking event="start">${TRACKER}/overlay-start</Tracking>
+            <Tracking event="creativeView">${TRACKER}/overlay-view</Tracking>
+        </TrackingEvents>
+        <NonLinear width="480" height="90" minSuggestedDuration="00:00:02">
+            <StaticResource creativeType="image/png">/static/media/banner_480x90.png</StaticResource>
+        </NonLinear></NonLinearAds></Creative>`;
+
+    for (const [order, creatives] of [
+        ['a companion with its own tracking comes before it', TRACKED_COMPANION + TRACKED_LINEAR],
+        ['a companion with its own tracking comes after it', TRACKED_LINEAR + TRACKED_COMPANION],
+        ['a companion and an overlay with their own tracking come before it', TRACKED_COMPANION + TRACKED_OVERLAY + TRACKED_LINEAR],
+    ]) {
+        test(`should only track the linear ad when ${order}`, async ({ page }) => {
+            await start(page, vast(`<Impression>${TRACKER}/impression</Impression><Creatives>${creatives}</Creatives>`));
+
+            await waitForPlaying(page, AD);
+            await waitForPlaying(page, CONTENT);
+            await expect.poll(() => requested('/')).toEqual(['impression', 'progress', ...LINEAR_EVENTS].map((event) => `/${event}`).sort());
+        });
+    }
+
+    test('should not track the companion when the linear ad has no tracking events', async ({ page }) => {
+        await start(page, vast(`
+            <Impression>${TRACKER}/impression</Impression>
+            <Creatives>${TRACKED_COMPANION}<Creative>${linear()}</Creative></Creatives>`));
+
+        await waitForPlaying(page, AD);
+        await waitForPlaying(page, CONTENT);
+        expect(requested('/')).toEqual(['/impression']);
+    });
+
+    test('should track the linear ad and not the companion when a wrapper has both', async ({ page }) => {
+        await page.route('**/inline-of-the-test.xml', (route) => route.fulfill({
+            status: 200,
+            contentType: 'application/xml',
+            body: vast(`<Impression>${TRACKER}/impression</Impression><Creatives>${LINEAR_CREATIVE}</Creatives>`),
+        }));
+        await start(page, `<VAST version="4.0"><Ad id="1"><Wrapper><AdSystem>Test</AdSystem>
+            <VASTAdTagURI>/inline-of-the-test.xml</VASTAdTagURI>
+            <Impression>${TRACKER}/wrapper-impression</Impression>
+            <Creatives>${TRACKED_COMPANION}<Creative><Linear><TrackingEvents>
+                <Tracking event="start">${TRACKER}/wrapper-start</Tracking>
+            </TrackingEvents></Linear></Creative></Creatives>
+        </Wrapper></Ad></VAST>`);
+
+        await waitForPlaying(page, AD);
+        await waitForPlaying(page, CONTENT);
+        expect(requested('/')).toEqual(['/impression', '/start', '/wrapper-impression', '/wrapper-start']);
+    });
+
+    test('should track the overlay and not the companion when a companion with its own tracking comes before it', async ({ page }) => {
+        await start(page, vast(`
+            <Impression>${TRACKER}/impression</Impression>
+            <Creatives>${TRACKED_COMPANION}${TRACKED_OVERLAY}</Creatives>`));
+
+        await expect(page.locator('.fluid_nonLinear_ad img')).toBeVisible();
+        await expect(page.locator('.fluid_nonLinear_ad')).toHaveCount(0);
+        expect(requested('/')).toEqual(['/impression', '/overlay-start', '/overlay-view']);
+    });
+
     const urlNotations: [string, (url: string) => string][] = [
         ['CDATA', (url) => `<![CDATA[${url}]]>`],
         ['CDATA with spaces and line breaks around it', (url) => `\n    <![CDATA[ \n ${url} \n ]]>\n  `],
